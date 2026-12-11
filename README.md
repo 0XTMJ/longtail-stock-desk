@@ -5,10 +5,12 @@ Across every tokenized stock and ETF in CoinGecko's RWA universe that has a Sola
 
 Built for the CoinGecko API × Superteam **Long Tail** hackathon, Trading & Financial Markets track (1–15 Dec 2026).
 
-- **Live app:** _URL added at submission_
+- **Live app:** https://desk.basispoint.xyz
 - **Demo video (3 min):** _link added at submission_ · script in [`docs/demo-script.md`](docs/demo-script.md)
 
-> Screenshots: _added at submission_ (`docs/screenshots/`).
+| Overview | Fill desk (NVDAx) | Price consistency (NVDA) |
+| --- | --- | --- |
+| ![Overview](docs/screenshots/overview.png) | ![Fill desk](docs/screenshots/fill-nvdax.png) | ![Consistency](docs/screenshots/consistency-nvda.png) |
 
 ## What it answers
 
@@ -29,11 +31,11 @@ CoinGecko is the backbone: it defines the universe, supplies the pool and trade 
 | Endpoint | Used for | Cadence |
 | --- | --- | --- |
 | `GET /rwas/markets` (paged) | The universe: every tokenized RWA ranked by tokenized 24h volume into tiers A (top 12), B (next 40), C (every other name with a Solana token) | daily |
-| `GET /rwas/{id}?tokens=true&tokenized_market_data=true&perps_market_data=true` | Solana mint, issuer and type of every token; perp volume / OI | daily (resumable) |
-| `GET /derivatives` (paged) | CEX perp tickers with `rwa_id` (Binance, Bybit, OKX, Gate, MEXC, XT, …): folded into one volume-weighted fair-value source, timed by `last_traded_at`; also the hedge-venue map | every 5 min |
-| `GET /onchain/networks/solana/tokens/{mint}/pools` | Every Solana pool of every token: DEX, liquidity, volume, swaps | A hourly, B 4-hourly, C daily |
+| `GET /rwas/{id}?tokens=true&tokenized_market_data=true&perps_market_data=true` | Solana mint, issuer and type of every token; perp volume / OI | every 3 days (resumable) |
+| `GET /derivatives` (paged) | CEX perp tickers with `rwa_id` (Binance, Bybit, OKX, Gate, MEXC, XT, …): folded into one volume-weighted fair-value source, timed by `last_traded_at`; also the hedge-venue map | top 10 pages every 10 min, all pages 6-hourly |
+| `GET /onchain/networks/solana/tokens/{mint}/pools` | Every Solana pool of every token: DEX, liquidity, volume, swaps | A hourly, B 4-hourly, C every 3 days |
 | `GET /onchain/networks/solana/pools/multi/{addrs}?include_composition=true` | Pool fee and base/quote liquidity where available | with pools |
-| `GET /onchain/networks/solana/pools/{pool}/trades` | Every swap, polled adaptively (busy pools every few minutes so none of the latest-300 window is missed), deduplicated: the input to LP markouts | continuous |
+| `GET /onchain/networks/solana/pools/{pool}/trades` | Every swap, polled adaptively (busy pools every few minutes so none of the latest-300 window is missed), deduplicated: the input to LP markouts | 3 pools a minute, busiest first |
 
 Client: [`common/coingecko.py`](common/coingecko.py) (Pro key → `pro-api`; without a key the onchain calls fall back to CoinGecko's public GeckoTerminal API, so the app still runs keyless).
 
@@ -48,6 +50,7 @@ Client: [`common/coingecko.py`](common/coingecko.py) (Pro key → `pro-api`; wit
 - **Ondo's long tail is RFQ-only and fills tight.** Jupiter's AMM router reports Ondo long-tail tokens (e.g. CRDOon, TSMon) as "not tradable", yet JupiterZ RFQ fills them at $25k–$250k with near-zero price impact (MUON: ~13 bps all-in at $25k including Ultra's 10 bps fee).
 - **Units are a trap.** CoinGecko onchain trade amounts and prices for Token-2022 scaled-UI tokens are per raw (pre-scaled) unit: NVDAx (multiplier 1.0028) trades read +29 bps above fair value before correction and +1 bps after; MCDx (1.026) +279 bps. Jupiter Ultra's `outAmount` is net of its 10 bps fee while Metis quotes carry none: comparing them raw makes RFQ look worse than it is.
 - **Jupiter's stock price is one lagging feed.** The `stockData.price` on xStocks, Ondo and Backpack tokens is identical across issuers and trailed the perp consensus by ~80 bps during a fast NVDA move, so it is shown for comparison but never votes.
+- **Titan's aggregator out-routes Jupiter's AMM router; JupiterZ RFQ wins the big tickets.** Paired quotes (same token, side and size within 3 minutes, tier A): Titan Gateway is cheaper than Jupiter Metis in roughly two thirds to four fifths of pairs at every size, and level with Jupiter Ultra at $1k–$25k. From $100k Ultra wins about two pairs in three, by hundreds of bps, because JupiterZ market makers fill size that no AMM route can (Titan's RFQ providers were not enabled on our key). Live table on the overview.
 - **CoinGecko derivatives are 5-minute snapshots** that arrive 1–6 minutes late (`last_traded_at`): we time them by trade time and revise past fair-value minutes when they land, rather than carrying stale prints forward.
 
 ## Run it
@@ -103,7 +106,7 @@ Public formulas re-implemented: loss-versus-rebalancing for constant-product poo
 - Pool-level LP results aggregate all LPs; an individual CLMM position depends on its range. Meteora DLMM fees are the base fee only (the variable fee is excluded), so fees there are a floor.
 - Trade history starts when collection started (11 Dec 16:00 UTC; CoinGecko's trades endpoint returns the latest 300 trades within 24 h).
 - US market holidays are not modelled in the session split.
-- Titan's OndoRFQ / SunriseRFQ providers need Titan to enable them per key; until then Titan contributes DART quotes.
+- Titan's OndoRFQ / SunriseRFQ providers need Titan to enable them per key; ours has the Titan aggregator and DART only, so the Titan-vs-Jupiter comparison is AMM routing vs AMM + RFQ. Titan Gateway quotes started 11 Dec 23:41 UTC and cover tier A only.
 
 ## Data attribution
 

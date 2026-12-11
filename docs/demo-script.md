@@ -9,6 +9,7 @@ Overview page.
 > If you want to buy one, where do you actually get filled, is the price even well defined, and does anyone get paid to provide liquidity?"
 
 Point at the four stat tiles, then the fill map: "every row is a token, every cell an all-in cost against a fair value we build ourselves."
+Optional (if time): the **Titan vs Jupiter** tile: "paired quotes: Titan's router beats Jupiter's AMM router [m]% of the time, but from $100k JupiterZ RFQ wins by [d] bps."
 
 ## 0:15–1:00 · Where do you get filled (`/fill`)
 1. Search **NVDAx**, $100k buy. "Jupiter's AMM route costs [x] bps against fair value; Ultra hands the same order to JupiterZ RFQ at [y] bps. Note the 10 bps Ultra fee is included: comparing raw outAmounts makes RFQ look worse than it is."

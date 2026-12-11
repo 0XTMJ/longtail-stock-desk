@@ -400,3 +400,37 @@ export async function routerShare() {
      group by 1, 2 order by 2, 1`,
   );
 }
+
+/** Titan Gateway vs Jupiter, paired: Titan's best provider per request against the nearest Ultra and Metis quote
+ *  for the same token, side and size within 3 minutes. Costs vs the consensus FV; diff < 0 means Titan was cheaper. */
+export async function titanH2H(days = 3) {
+  return q<{
+    size_usd: number; side: string; n: number; titan_routed: number; ultra_routed: number; metis_routed: number;
+    n_u: number; diff_ultra: number | null; beats_ultra: number | null;
+    n_m: number; diff_metis: number | null; beats_metis: number | null; tokens: number;
+  }>(
+    `with t as (
+       select distinct on (mint, side, size_usd, cycle_id) mint, side, size_usd, ts, ok, cost_bps
+       from quote_costs where venue = 'titan' and ts > now() - $1 * interval '1 day'
+       order by mint, side, size_usd, cycle_id, ok desc, cost_bps nulls last),
+     p as (
+       select t.*, u.ok uok, u.cost_bps uc, m.ok mok, m.cost_bps mc from t
+       left join lateral (select ok, cost_bps from quote_costs j where j.mint = t.mint and j.venue = 'jupiter_ultra'
+         and j.side = t.side and j.size_usd = t.size_usd and j.ts between t.ts - interval '3 min' and t.ts + interval '3 min'
+         order by abs(extract(epoch from j.ts - t.ts)) limit 1) u on true
+       left join lateral (select ok, cost_bps from quote_costs j where j.mint = t.mint and j.venue = 'jupiter_metis'
+         and j.side = t.side and j.size_usd = t.size_usd and j.ts between t.ts - interval '3 min' and t.ts + interval '3 min'
+         order by abs(extract(epoch from j.ts - t.ts)) limit 1) m on true
+       where u.ok is not null or m.ok is not null)
+     select size_usd, side, count(*)::int n, count(distinct mint)::int tokens,
+       avg(ok::int)::float titan_routed, avg(uok::int)::float ultra_routed, avg(mok::int)::float metis_routed,
+       count(*) filter (where cost_bps is not null and uc is not null)::int n_u,
+       percentile_cont(0.5) within group (order by cost_bps - uc) filter (where cost_bps is not null and uc is not null) diff_ultra,
+       avg((cost_bps < uc)::int) filter (where cost_bps is not null and uc is not null)::float beats_ultra,
+       count(*) filter (where cost_bps is not null and mc is not null)::int n_m,
+       percentile_cont(0.5) within group (order by cost_bps - mc) filter (where cost_bps is not null and mc is not null) diff_metis,
+       avg((cost_bps < mc)::int) filter (where cost_bps is not null and mc is not null)::float beats_metis
+     from p group by 1, 2 order by 2, 1`,
+    [days],
+  );
+}

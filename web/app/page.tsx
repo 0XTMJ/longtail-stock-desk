@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CoinGeckoAttribution } from "@/components/attribution";
 import { Cost, PageHeader, Pill, Stat, Tile } from "@/components/ui";
 import { ago } from "@/lib/fmt";
-import { dataCounts, fillMap, freshness, routerShare, universeCounts } from "@/lib/queries";
+import { dataCounts, fillMap, freshness, routerShare, titanH2H, universeCounts } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,8 @@ const routeName = (r: string | null) => {
 };
 
 export default async function Overview() {
-  const [uc, dc, fresh, map, share] = await Promise.all([universeCounts(), dataCounts(), freshness(), fillMap(25000), routerShare()]);
+  const [uc, dc, fresh, map, share, h2h] = await Promise.all([universeCounts(), dataCounts(), freshness(), fillMap(25000), routerShare(), titanH2H(3)]);
+  const pct = (v: number | null) => (v == null ? "–" : `${Math.round(v * 100)}%`);
   const med = (xs: number[]) => {
     const s = [...xs].sort((a, b) => a - b);
     return s.length ? s[Math.floor(s.length / 2)]! : null;
@@ -101,6 +102,38 @@ export default async function Overview() {
           <p className="mt-2 text-[11px] text-faint">Share of routable Ultra quotes, all tiers. &ldquo;Other&rdquo; = other routers Ultra uses (e.g. OKX, DFlow).</p>
         </Tile>
       </div>
+
+      {h2h.length > 0 && (
+        <Tile title="Titan vs Jupiter · paired quotes · last 3 days">
+          <div className="overflow-x-auto">
+            <table className="btst-table">
+              <thead>
+                <tr>
+                  <th>Side</th><th>Size</th><th>Requests</th><th>Routed: Titan / Ultra / Metis</th>
+                  <th>Titan − Ultra (median bps)</th><th>Titan cheaper than Ultra</th>
+                  <th>Titan − Metis (median bps)</th><th>Titan cheaper than Metis</th>
+                </tr>
+              </thead>
+              <tbody>
+                {h2h.map((r) => (
+                  <tr key={`${r.side}${r.size_usd}`}>
+                    <td>{r.side}</td><td>${r.size_usd.toLocaleString()}</td><td>{r.n}<span className="text-faint"> · {r.tokens} tokens</span></td>
+                    <td>{pct(r.titan_routed)} / {pct(r.ultra_routed)} / {pct(r.metis_routed)}</td>
+                    <td><Cost v={r.diff_ultra} /><span className="text-faint"> n={r.n_u}</span></td><td>{pct(r.beats_ultra)}</td>
+                    <td><Cost v={r.diff_metis} /><span className="text-faint"> n={r.n_m}</span></td><td>{pct(r.beats_metis)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-[11px] text-faint">
+            Tier A tokens. Each Titan Gateway request (best of its providers) is paired with the nearest Jupiter Ultra and Metis quote for the same
+            token, side and size within 3 minutes; costs are all-in vs the consensus FV, negative = Titan cheaper. So far Titan&apos;s aggregator beats
+            Jupiter&apos;s AMM router (Metis) at every size. Ultra pulls ahead from $100k because JupiterZ RFQ market makers fill there; Titan&apos;s
+            RFQ providers (Ondo, Sunrise) are not yet enabled on our key, so this is AMM routing vs AMM + RFQ.
+          </p>
+        </Tile>
+      )}
 
       <Tile
         title="Fill map · $25k · best all-in cost vs fair value (bps)"
