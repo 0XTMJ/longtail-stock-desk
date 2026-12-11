@@ -42,6 +42,7 @@ export function Pill({ tone = "neutral", children, title }: { tone?: "good" | "b
 /** Cost in bps against FV: green when better than FV, amber up to 50 bps, red beyond. Unknown is a dash, never 0. */
 export function Cost({ v, d = 1 }: { v: number | null | undefined; d?: number }) {
   if (v == null || !isFinite(v)) return <span className="text-faint">–</span>;
+  if (v > 9999) return <span className="num text-red" title={`${v.toFixed(0)} bps: the route exists but the pool is far too thin for this size`}>&gt;9,999</span>;
   const tone = v <= 0 ? "text-green" : v <= 25 ? "text-foreground" : v <= 75 ? "text-warn" : "text-red";
   return <span className={`num ${tone}`}>{v < 0 ? "−" : ""}{Math.abs(v).toFixed(d)}</span>;
 }
