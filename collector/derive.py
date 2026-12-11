@@ -40,12 +40,21 @@ async def task_fv(pool, max_minutes: int = 240, include_current: bool = False) -
     cols = ["ts", "underlying", "fv", "band_bps", "n_sources", "confidence", "session", "sources"]
     for m in mins:
         async with pool.connection() as conn:
+            # CEX perps are polled every few minutes: carry the latest print forward for up to 6 minutes
+            # (its own last_traded_at staleness check still applies in fv.sources_from_refs).
             cur = await conn.execute("""select source, venue, market, symbol, bid, ask, mid, mark, oracle, index_px, last,
-                                               volume_24h, extra from ref_prices
-                                        where ts >= %s and ts < %s + interval '1 minute' and symbol = any(%s)""",
-                                     (m, m, list(sym2u)))
+                                               volume_24h, extra, ts from ref_prices
+                                        where symbol = any(%s) and ts < %s + interval '1 minute'
+                                          and (ts >= %s or (source = 'coingecko_deriv' and ts > %s - interval '6 minutes'))""",
+                                     (list(sym2u), m, m, m))
             names = [d.name for d in cur.description]
-            refs = [dict(zip(names, r)) for r in await cur.fetchall()]
+            latest: dict[tuple, dict] = {}
+            for r in await cur.fetchall():
+                d = dict(zip(names, r))
+                k = (d["source"], d["venue"], d["market"])
+                if k not in latest or d["ts"] > latest[k]["ts"]:
+                    latest[k] = d
+            refs = list(latest.values())
             cur = await conn.execute("""select distinct on (t.mint) u.underlying, t.stock_price, t.stock_source
                                         from token_meta t join universe u on u.mint = t.mint
                                         where t.ts <= %s + interval '1 minute' and t.ts > %s - interval '10 minutes'
