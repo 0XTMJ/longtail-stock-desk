@@ -60,7 +60,7 @@ async def jupiter_metis(http: Http, ctx: dict) -> dict:
 
 async def jupiter_ultra(http: Http, ctx: dict) -> dict:
     r = base_row(ctx, "jupiter_ultra")
-    resp = await http.request("GET", f"{JUP}/ultra/v1/order", limiter="jupiter", params={
+    resp = await http.request("GET", f"{JUP}/ultra/v1/order", limiter="jupiter_ultra", params={
         "inputMint": ctx["in_mint"], "outputMint": ctx["out_mint"], "amount": str(ctx["in_amount"])})
     try:
         d = resp.json()

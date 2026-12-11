@@ -1,10 +1,16 @@
 """longtail-stock-desk collector.
 
 Tasks (all append-only into Postgres):
-  universe   daily     CoinGecko RWAs -> Solana tokens, tiers A/B (tier C added later)
+  universe   daily     CoinGecko RWAs -> Solana tokens, tiers A (top N), B (next M), C (every other Solana token)
+  mints      hourly    Solana RPC: Token-2022 decimals + scaled-UI multiplier in force (never assumed 1.0)
+  pools      15 min    CoinGecko onchain pools per mint (tier A hourly, B 4-hourly, C daily)
+  trades     60 s      CoinGecko onchain trades for active pools, adaptive cadence so no trade is missed
+  manifest   10 min    Manifest top of book for every universe market + book walks for the best USDC market
   meta       5 min     Jupiter price v3: price, decimals, liquidity, underlying stock price, multiplier
   refs       60 s      perp DEX / oracle reference prices (Hyperliquid HIP-3, Lighter, Aster, Pacifica, Ostium, Pyth)
   quotes     10 min    Jupiter Metis + Ultra (JupiterZ RFQ) quote ladder for tier A
+  quotes_b   60 min    same for tier B (3 sizes)
+  quotes_c   12 h      same for tier C, the long tail (2 sizes)
   dart       10 min    Titan DART quotes for supported stock pairs
   titan      10 min    Titan Gateway quotes (only when TITAN_API_KEY is set; RFQ providers need enabling by Titan)
   cg_derivs  10 min    CoinGecko derivatives tickers linked to RWAs (only with a CoinGecko Pro key)
@@ -27,6 +33,8 @@ from common.db import insert_many, j, migrate, open_pool
 from common.http import Http
 from common.jupiter_meta import token_meta
 from common.runner import every
+from collector.sources import manifest as MF
+from collector.sources import onchain as OC
 from collector.sources import quotes as Q
 from collector.sources import refs as R
 
@@ -45,6 +53,9 @@ _extra_meta_mints: set[str] = set()   # DART pair mints outside the universe
 def make_http() -> Http:
     http = Http(os.getenv("HTTP_USER_AGENT", "longtail-stock-desk/0.1 (hackathon research collector)"))
     http.limit("jupiter", float(os.getenv("JUP_RPS", "0.9")))
+    http.limit("jupiter_ultra", float(os.getenv("JUP_ULTRA_RPS", os.getenv("JUP_RPS", "0.9"))))
+    http.limit("manifest", float(os.getenv("MANIFEST_RPS", "2")))
+    http.limit("rpc", float(os.getenv("RPC_RPS", "2")))
     http.limit("titan_dart", float(os.getenv("DART_RPS", "0.8")))
     http.limit("titan", float(os.getenv("TITAN_RPS", "0.9")))
     for k in ("hyperliquid", "lighter", "aster", "pacifica", "ostium", "pyth"):
@@ -54,15 +65,19 @@ def make_http() -> Http:
 
 # --------------------------------------------------------------------------------------------- universe
 async def task_universe(pool, http: Http, cg: CoinGecko) -> tuple[int, dict]:
+    """Every CoinGecko RWA with a Solana token, ranked by tokenized 24h volume: A = top N underlyings,
+    B = next M, C = the rest (the long tail). Upserts as it goes so a slow keyless run is still useful."""
     markets = await cg.rwas_markets_all()
     by_vol = sorted(markets, key=lambda m: -((m.get("tokenized_market_data") or {}).get("total_volume") or 0))
-    n_a = n_b = calls = 0
-    rows = []
-    for m in by_vol:
-        if n_b >= TIER_B_N:
-            break
-        tier = "A" if n_a < TIER_A_N else "B"
-        detail = await cg.rwa(m["id"])
+    n_a = n_b = n_c = calls = n_rows = 0
+    rows: list = []
+    for rank, m in enumerate(by_vol, 1):
+        tier = "A" if n_a < TIER_A_N else ("B" if n_b < TIER_B_N else "C")
+        try:
+            detail = await cg.rwa(m["id"])
+        except Exception as e:  # noqa: BLE001
+            log.warning("universe: rwa %s failed: %s", m.get("id"), e)
+            continue
         calls += 1
         toks = solana_tokens(detail, m)
         if not toks:
@@ -71,28 +86,30 @@ async def task_universe(pool, http: Http, cg: CoinGecko) -> tuple[int, dict]:
         for t in toks:
             rows.append((t["mint"], t["rwa_id"], t["underlying"], t["name"], t["asset_type"], t["token_id"],
                          t["token_symbol"], t["issuer_id"], t["issuer_name"], tier, tm.get("market_cap"),
-                         tm.get("total_volume"), pm.get("volume_24h"), pm.get("open_interest_24h")))
-        if tier == "A":
-            n_a += 1
-        else:
-            n_b += 1
-        if tier == "A" and n_a == TIER_A_N:
-            await _upsert_universe(pool, rows)  # make tier A available to quoting quickly
+                         tm.get("total_volume"), pm.get("volume_24h"), pm.get("open_interest_24h"), rank,
+                         tm.get("current_price")))
+        n_a, n_b, n_c = n_a + (tier == "A"), n_b + (tier == "B"), n_c + (tier == "C")
+        if len(rows) >= 10 or (tier == "A" and n_a == TIER_A_N):
+            await _upsert_universe(pool, rows)
+            n_rows += len(rows)
+            rows = []
     await _upsert_universe(pool, rows)
-    return len(rows), {"markets": len(markets), "detail_calls": calls, "tier_a": n_a, "tier_b": n_b, "cg_tier": cg.tier}
+    n_rows += len(rows)
+    return n_rows, {"markets": len(markets), "detail_calls": calls, "tier_a": n_a, "tier_b": n_b, "tier_c": n_c,
+                    "cg_tier": cg.tier}
 
 
 async def _upsert_universe(pool, rows) -> None:
     if not rows:
         return
     sql = """insert into universe (mint, rwa_id, underlying, name, asset_type, token_id, token_symbol, issuer_id,
-                                   issuer_name, tier, tok_mcap, tok_vol, perp_vol, perp_oi, updated_at)
-             values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, now())
+                                   issuer_name, tier, tok_mcap, tok_vol, perp_vol, perp_oi, rank_vol, cg_price, updated_at)
+             values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, now())
              on conflict (mint) do update set rwa_id=excluded.rwa_id, underlying=excluded.underlying, name=excluded.name,
                asset_type=excluded.asset_type, token_id=excluded.token_id, token_symbol=excluded.token_symbol,
                issuer_id=excluded.issuer_id, issuer_name=excluded.issuer_name, tier=excluded.tier,
                tok_mcap=excluded.tok_mcap, tok_vol=excluded.tok_vol, perp_vol=excluded.perp_vol,
-               perp_oi=excluded.perp_oi, updated_at=now()"""
+               perp_oi=excluded.perp_oi, rank_vol=excluded.rank_vol, cg_price=excluded.cg_price, updated_at=now()"""
     async with pool.connection() as conn:
         async with conn.cursor() as cur:
             await cur.executemany(sql, rows)
@@ -105,9 +122,12 @@ async def universe_rows(pool, tiers=("A",)) -> list[dict]:
 
 
 async def latest_meta(pool, mints: list[str]) -> dict[str, dict]:
+    """Jupiter price + decimals, with the onchain Token-2022 multiplier in force (mint_info) when known."""
     async with pool.connection() as conn:
-        cur = await conn.execute("""select distinct on (mint) mint, usd_price, decimals, multiplier from token_meta
-                                    where mint = any(%s) and ts > now() - interval '1 hour' order by mint, ts desc""", (mints,))
+        cur = await conn.execute("""select distinct on (t.mint) t.mint, t.usd_price, coalesce(mi.decimals, t.decimals),
+                                           coalesce(mi.effective_mult, t.multiplier)
+                                    from token_meta t left join mint_info mi on mi.mint = t.mint
+                                    where t.mint = any(%s) and t.ts > now() - interval '1 hour' order by t.mint, t.ts desc""", (mints,))
         return {r[0]: {"usd_price": r[1], "decimals": r[2], "multiplier": r[3]} for r in await cur.fetchall()}
 
 
@@ -136,9 +156,11 @@ async def task_refs(pool, http: Http) -> tuple[int, dict]:
 
 
 # --------------------------------------------------------------------------------------------- quotes
-def ladder(cycle_id: str, tok: dict, meta: dict | None) -> list[dict]:
+def ladder(cycle_id: str, tok: dict, meta: dict | None, sizes: list[float] | None = None) -> list[dict]:
+    """Buy USDC->token and sell token->USDC at each USD size. Sell amounts use price / onchain multiplier
+    (UI amount = raw x multiplier / 10^decimals); they only set the size, costs are measured later against FV."""
     out = []
-    for size in SIZES:
+    for size in sizes or SIZES:
         out.append({"cycle_id": cycle_id, "mint": tok["mint"], "underlying": tok.get("underlying"), "issuer": tok.get("issuer"),
                     "side": "buy", "size_usd": size, "in_mint": Q.USDC, "out_mint": tok["mint"], "in_amount": int(size * 1e6)})
         if meta and meta.get("usd_price") and meta.get("decimals") is not None:
@@ -153,22 +175,31 @@ async def _store_quotes(pool, rows: list[dict]) -> int:
     return await insert_many(pool, "quotes", cols, [[(j(r[c]) if c in ("route", "raw") else r[c]) for c in cols] for r in rows])
 
 
-async def task_quotes(pool, http: Http) -> tuple[int, dict]:
-    toks = await universe_rows(pool, ("A",))
+_metis_untradable: dict[str, float] = {}   # mint -> until (Metis says "not tradable": skip for 6 h)
+
+
+async def task_quotes(pool, http: Http, tiers=("A",), sizes: list[float] | None = None, tag: str = "jup") -> tuple[int, dict]:
+    toks = await universe_rows(pool, tiers)
     meta = await latest_meta(pool, [t["mint"] for t in toks])
-    cycle = "jup-" + dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M")
-    n, errs = 0, 0
+    cycle = f"{tag}-" + dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M")
+    n, errs, skipped = 0, 0, 0
     for tok in toks:
         batch = []
-        for ctx in ladder(cycle, tok, meta.get(tok["mint"])):
+        for ctx in ladder(cycle, tok, meta.get(tok["mint"]), sizes):
             for fn in (Q.jupiter_metis, Q.jupiter_ultra):
+                if fn is Q.jupiter_metis and _metis_untradable.get(tok["mint"], 0) > time.time():
+                    skipped += 1
+                    continue
                 try:
-                    batch.append(await fn(http, ctx))
+                    r = await fn(http, ctx)
+                    batch.append(r)
+                    if fn is Q.jupiter_metis and "not tradable" in (r.get("error") or ""):
+                        _metis_untradable[tok["mint"]] = time.time() + 6 * 3600
                 except Exception as e:  # noqa: BLE001
                     errs += 1
                     log.warning("quote %s %s failed: %s", fn.__name__, tok["mint"], e)
         n += await _store_quotes(pool, batch)
-    return n, {"tokens": len(toks), "errors": errs, "cycle": cycle}
+    return n, {"tokens": len(toks), "errors": errs, "metis_skipped": skipped, "cycle": cycle}
 
 
 _dart_markets: list[dict] = []
@@ -241,6 +272,115 @@ async def task_cg_derivs(pool, http: Http, cg: CoinGecko) -> tuple[int, dict]:
     return n, {"tickers_total": len(tickers), "rwa_linked": n}
 
 
+# --------------------------------------------------------------------------------------------- onchain
+async def task_mints(pool, http: Http) -> int:
+    mints = list(dict.fromkeys([r["mint"] for r in await universe_rows(pool, ("A", "B", "C"))] + sorted(_extra_meta_mints)))
+    infos = await OC.mint_infos(http, mints)
+    cols = ["mint", "program", "decimals", "multiplier", "new_multiplier", "new_mult_at", "effective_mult", "has_scaled_ui",
+            "paused", "symbol", "name", "supply_raw"]
+    upd = ", ".join(f"{c}=excluded.{c}" for c in cols[1:]) + ", updated_at=now()"
+    return await insert_many(pool, "mint_info", cols, [[r[c] for c in cols] for r in infos],
+                             on_conflict=f"on conflict (mint) do update set {upd}")
+
+
+POOL_EVERY = {"A": 3600, "B": 4 * 3600, "C": 24 * 3600}
+
+
+async def task_pools(pool, cg: CoinGecko) -> tuple[int, dict]:
+    toks = await universe_rows(pool, ("A", "B", "C"))
+    async with pool.connection() as conn:
+        last = dict(await (await conn.execute(
+            "select mint, extract(epoch from now() - max(ts)) from pools where ts > now() - interval '2 days' group by mint")).fetchall())
+    due = [t for t in toks if last.get(t["mint"]) is None or last[t["mint"]] >= POOL_EVERY.get(t["tier"], 86400) - 60]
+    due.sort(key=lambda t: "ABC".index(t["tier"]) if t["tier"] in "ABC" else 3)
+    rows, errs, deadline = [], 0, time.monotonic() + 13 * 60
+    for t in due:
+        if time.monotonic() > deadline:
+            break
+        try:
+            rows += await OC.token_pools(cg, t["mint"])
+        except Exception as e:  # noqa: BLE001
+            errs += 1
+            log.warning("pools %s failed: %s", t["mint"], e)
+    fees = await OC.pool_fees(cg, sorted({r["pool"] for r in rows})) if rows else {}
+    for r in rows:
+        fx = fees.get(r["pool"]) or {}
+        if r["fee_pct"] is None:
+            r["fee_pct"] = fx.get("fee_pct")
+        if fx:
+            r["raw"] = {**(r["raw"] or {}), "base_liq_usd": fx.get("base_liq_usd"), "quote_liq_usd": fx.get("quote_liq_usd")}
+    n = await insert_many(pool, "pools", OC.POOL_COLS, [[(j(r[c]) if c == "raw" else r[c]) for c in OC.POOL_COLS] for r in rows])
+    return n, {"due": len(due), "errors": errs, "with_fee": sum(1 for r in rows if r["fee_pct"] is not None)}
+
+
+_trade_due: dict[str, float] = {}
+
+
+async def task_trades(pool, cg: CoinGecko) -> tuple[int, dict]:
+    """Poll trades for pools with recent activity. CoinGecko returns the latest 300 trades (24 h max), so the
+    next poll is scheduled at 60% of the time those 300 trades spanned: busy pools every few minutes, quiet
+    pools every 3 hours. Inserts are deduplicated on the trade id."""
+    async with pool.connection() as conn:
+        act = await (await conn.execute("""
+            select distinct on (pool) pool, vol_h24, tx_h24 from pools where ts > now() - interval '26 hours'
+            order by pool, ts desc""")).fetchall()
+    active = sorted([(p, v or 0) for p, v, tx in act if (v or 0) >= float(os.getenv("TRADES_MIN_VOL", "100")) or (tx or 0) >= 3],
+                    key=lambda x: -x[1])
+    now = time.time()
+    due = [p for p, _ in active if _trade_due.get(p, 0) <= now][:int(os.getenv("TRADES_PER_TICK", "12"))]
+    n = full = 0
+    for p in due:
+        try:
+            trades = await OC.pool_trades(cg, p)
+        except Exception as e:  # noqa: BLE001
+            log.warning("trades %s failed: %s", p, e)
+            _trade_due[p] = time.time() + 600
+            continue
+        if len(trades) >= 300:
+            full += 1
+            tss = [t["ts"] for t in trades if t["ts"]]
+            span = (max(tss) - min(tss)).total_seconds() if tss else 600
+            _trade_due[p] = time.time() + min(3600.0, max(90.0, 0.6 * span))
+        else:
+            _trade_due[p] = time.time() + 3 * 3600
+        n += await insert_many(pool, "pool_trades", OC.TRADE_COLS, [[t[c] for c in OC.TRADE_COLS] for t in trades],
+                               on_conflict="on conflict (trade_id) do nothing")
+    return n, {"active_pools": len(active), "polled": len(due), "saturated": full}
+
+
+_book_walked: dict[str, float] = {}
+
+
+async def task_manifest(pool, http: Http) -> tuple[int, dict]:
+    toks = {t["mint"]: t for t in await universe_rows(pool, ("A", "B", "C"))}
+    ticks = [t for t in await MF.tickers(http) if t["base_mint"] in toks]
+    by_mint: dict[str, list] = {}
+    for t in ticks:
+        by_mint.setdefault(t["base_mint"], []).append(t)
+    walked = {}
+    now = time.time()
+    for mint, rows in by_mint.items():
+        best = MF.best_market(rows)
+        if not best or not (best["bid"] or best["ask"]):
+            continue
+        every_s = 600 if toks[mint]["tier"] == "A" else 3600
+        if _book_walked.get(best["market"], 0) + every_s - 30 > now:
+            continue
+        try:
+            walked[best["market"]] = await MF.orderbook(http, best["market"])
+            _book_walked[best["market"]] = now
+        except Exception as e:  # noqa: BLE001
+            log.warning("manifest book %s failed: %s", best["market"], e)
+    cols = ["market", "base_mint", "quote_mint", "bid", "ask", "last", "base_vol", "quote_vol", "bids", "asks"]
+    rows = []
+    for t in ticks:
+        b, a = walked.get(t["market"], (None, None))
+        rows.append([t["market"], t["base_mint"], t["quote_mint"], t["bid"], t["ask"], t["last"], t["base_vol"],
+                     t["quote_vol"], j(b) if b is not None else None, j(a) if a is not None else None])
+    n = await insert_many(pool, "manifest_books", cols, rows)
+    return n, {"markets": len(ticks), "mints": len(by_mint), "walked": len(walked)}
+
+
 # --------------------------------------------------------------------------------------------- entry
 async def dry_run() -> None:
     http = make_http()
@@ -278,7 +418,15 @@ async def main() -> None:
         every(pool, "universe", 24 * 3600, lambda: task_universe(pool, http, cg)),
         every(pool, "meta", 300, lambda: task_meta(pool, http), initial_delay_s=20),
         every(pool, "refs", 60, lambda: task_refs(pool, http)),
+        every(pool, "mints", 3600, lambda: task_mints(pool, http), initial_delay_s=40),
+        every(pool, "pools", 900, lambda: task_pools(pool, cg), initial_delay_s=50),
+        every(pool, "trades", 60, lambda: task_trades(pool, cg), initial_delay_s=110),
+        every(pool, "manifest", 600, lambda: task_manifest(pool, http), initial_delay_s=70),
         every(pool, "quotes", float(os.getenv("QUOTE_INTERVAL_S", "600")), lambda: task_quotes(pool, http), initial_delay_s=60),
+        every(pool, "quotes_b", float(os.getenv("QUOTE_B_INTERVAL_S", "3600")),
+              lambda: task_quotes(pool, http, ("B",), [1000.0, 25000.0, 100000.0], "jupB"), initial_delay_s=300),
+        every(pool, "quotes_c", float(os.getenv("QUOTE_C_INTERVAL_S", "43200")),
+              lambda: task_quotes(pool, http, ("C",), [1000.0, 25000.0], "jupC"), initial_delay_s=900),
         every(pool, "dart", float(os.getenv("QUOTE_INTERVAL_S", "600")), lambda: task_dart(pool, http), initial_delay_s=90),
         every(pool, "titan", float(os.getenv("QUOTE_INTERVAL_S", "600")), lambda: task_titan(pool, http), initial_delay_s=120),
         every(pool, "cg_derivs", 600, lambda: task_cg_derivs(pool, http, cg), initial_delay_s=30),

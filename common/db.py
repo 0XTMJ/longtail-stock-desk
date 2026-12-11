@@ -41,11 +41,13 @@ def j(v: Any) -> Jsonb | None:
     return None if v is None else Jsonb(v)
 
 
-async def insert_many(pool: AsyncConnectionPool, table: str, cols: Sequence[str], rows: Iterable[Sequence[Any]]) -> int:
+async def insert_many(pool: AsyncConnectionPool, table: str, cols: Sequence[str], rows: Iterable[Sequence[Any]],
+                      on_conflict: str = "") -> int:
+    """Bulk insert. on_conflict is appended verbatim, e.g. "on conflict do nothing"."""
     rows = list(rows)
     if not rows:
         return 0
-    sql = f"insert into {table} ({', '.join(cols)}) values ({', '.join(['%s'] * len(cols))})"
+    sql = f"insert into {table} ({', '.join(cols)}) values ({', '.join(['%s'] * len(cols))}) {on_conflict}"
     async with pool.connection() as conn:
         async with conn.cursor() as cur:
             await cur.executemany(sql, rows)
