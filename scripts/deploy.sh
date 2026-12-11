@@ -26,7 +26,7 @@ case "${1:-deploy}" in
     ;;
   deploy)
     run "sudo -n mkdir -p $APP_DIR/src && sudo -n chown -R \$(id -u):\$(id -g) $APP_DIR"
-    rsync -az --delete --exclude .env --exclude .env.tmp --exclude .deploy.env --exclude .venv --exclude .git \
+    rsync -az --delete --exclude .env --exclude '.env*.local' --exclude .env.tmp --exclude .deploy.env --exclude .venv --exclude .git \
           --exclude __pycache__ --exclude node_modules --exclude .next ./ "$SERVER:$APP_DIR/src/"
     run "cd $APP_DIR/src && test -f .env || { echo 'missing server .env: run scripts/deploy.sh init-env'; exit 1; }; \
          $DC up -d --build --remove-orphans && $DC ps"

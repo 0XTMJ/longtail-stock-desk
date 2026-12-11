@@ -1,0 +1,117 @@
+import Link from "next/link";
+import { CoinGeckoAttribution } from "@/components/attribution";
+import { Cost, PageHeader, Pill, Stat, Tile } from "@/components/ui";
+import { ago } from "@/lib/fmt";
+import { dataCounts, fillMap, freshness, universeCounts } from "@/lib/queries";
+
+export const revalidate = 60;
+
+const routeName = (r: string | null) => {
+  if (!r) return "–";
+  if (r.includes("jupiterz")) return "JupiterZ RFQ";
+  if (r.startsWith("jupiter_metis")) return "AMM (Metis)";
+  if (r.startsWith("jupiter_ultra")) return `Ultra · ${r.split(":")[1] ?? ""}`;
+  if (r.startsWith("titan_dart")) return "Titan DART";
+  if (r.startsWith("titan:")) return `Titan · ${r.split(":")[1]}`;
+  return r;
+};
+
+export default async function Overview() {
+  const [uc, dc, fresh, map] = await Promise.all([universeCounts(), dataCounts(), freshness(), fillMap(25000)]);
+  const quoted = map.filter((r) => r.quoted);
+  const fillable = quoted.filter((r) => r.any_route);
+  const rfqOnly = quoted.filter((r) => r.rfq_buy != null && r.amm_buy == null);
+  const rfqBeats = quoted.filter((r) => r.rfq_buy != null && r.amm_buy != null && r.rfq_buy < r.amm_buy);
+  const byTier = (t: string) => map.filter((r) => r.tier === t);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Where do you get filled on tokenized stocks, and is the price right?" kicker="Long-Tail Stock Desk">
+        For every tokenized stock and ETF on Solana, from NVDA to the long tail: the cheapest fill route at each size
+        (AMM, Jupiter RFQ, Titan, Manifest), measured against a multi-source fair value built from perp DEXs and CEX perps,
+        whether that fair value is well defined at all, and whether providing liquidity pays after adverse selection.
+      </PageHeader>
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <Stat label="Tokenized names (Solana)" value={uc?.underlyings ?? "–"} sub={`${uc?.mints ?? "–"} mints · ${uc?.issuers ?? "–"} issuers · tiers A ${uc?.a ?? 0} / B ${uc?.b ?? 0} / C ${uc?.c ?? 0}`} />
+        <Stat label="Quotes priced vs FV" value={(dc?.quotes ?? 0).toLocaleString()} sub={`since ${dc?.since ? new Date(dc.since).toUTCString().slice(5, 22) : "–"} UTC`} />
+        <Stat label="FV minutes" value={(dc?.fv_minutes ?? 0).toLocaleString()} sub={`${(dc?.refs ?? 0).toLocaleString()} reference prints`} />
+        <Stat label="Pool trades" value={(dc?.trades ?? 0).toLocaleString()} sub={`${dc?.pools ?? 0} pools · ${dc?.books ?? 0} Manifest markets`} />
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Tile title="Fillable at $25k">
+          <div className="num text-3xl font-semibold">{fillable.length}<span className="text-base text-muted-foreground"> / {quoted.length}</span></div>
+          <p className="mt-1 text-xs text-muted-foreground">quoted tokens with at least one executable route (buy or sell).</p>
+        </Tile>
+        <Tile title="RFQ is the only route">
+          <div className="num text-3xl font-semibold">{rfqOnly.length}</div>
+          <p className="mt-1 text-xs text-muted-foreground">tokens where Jupiter&apos;s AMM router finds nothing but JupiterZ RFQ fills a $25k buy. Mostly Ondo names: no pools, minted to order.</p>
+        </Tile>
+        <Tile title="RFQ beats the AMM">
+          <div className="num text-3xl font-semibold">{rfqBeats.length}</div>
+          <p className="mt-1 text-xs text-muted-foreground">tokens where both quote a $25k buy and the RFQ is cheaper all-in.</p>
+        </Tile>
+      </div>
+
+      <Tile
+        title="Fill map · $25k · best all-in cost vs fair value (bps)"
+        right={<Link href="/fill" className="text-xs text-primary hover:underline">Open the fill desk →</Link>}
+      >
+        <div className="overflow-x-auto">
+          <table className="btst-table">
+            <thead>
+              <tr>
+                <th>Token</th><th>Issuer</th><th>Tier</th><th>Buy cost</th><th>Best buy route</th><th>Sell cost</th><th>Best sell route</th><th>AMM buy</th><th>RFQ buy</th><th>Quoted</th>
+              </tr>
+            </thead>
+            <tbody>
+              {["A", "B", "C"].flatMap((t) =>
+                byTier(t)
+                  .filter((r) => r.quoted)
+                  .slice(0, t === "A" ? 60 : 40)
+                  .map((r) => (
+                    <tr key={r.mint}>
+                      <td>
+                        <Link href={`/fill?mint=${r.mint}`} className="font-medium text-foreground hover:text-primary">{r.token_symbol}</Link>
+                        <span className="ml-2 text-[11px] text-faint">{r.underlying}</span>
+                      </td>
+                      <td className="text-left text-muted-foreground">{r.issuer_name}</td>
+                      <td>{r.tier}</td>
+                      <td><Cost v={r.best_buy} /></td>
+                      <td className="text-left text-muted-foreground">{r.best_buy != null ? routeName(r.best_buy_route) : r.any_route ? <Pill tone="warn">FV low-conf</Pill> : <Pill tone="bad">no route</Pill>}</td>
+                      <td><Cost v={r.best_sell} /></td>
+                      <td className="text-left text-muted-foreground">{r.best_sell != null ? routeName(r.best_sell_route) : "–"}</td>
+                      <td><Cost v={r.amm_buy} /></td>
+                      <td><Cost v={r.rfq_buy} /></td>
+                      <td className="text-faint">{ago(r.last_ts)}</td>
+                    </tr>
+                  )),
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-[11px] text-faint">
+          Cost = all-in effective price against the consensus fair value, positive = worse than FV. Shown only where FV is high-confidence
+          (≥3 independent sources). Jupiter Ultra includes its 10 bps fee. Universe and tiers (by tokenized 24h volume) from CoinGecko RWA data.
+        </p>
+        <CoinGeckoAttribution what="Universe, tiers and volumes" className="mt-1" />
+      </Tile>
+
+      <Tile title="Collector health">
+        <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4 lg:grid-cols-6">
+          {fresh.map((f) => {
+            const age = f.last_ok ? (Date.now() - new Date(f.last_ok).getTime()) / 1000 : Infinity;
+            const tone = f.fails_24h > f.runs_24h / 2 ? "bad" : age < 3600 ? "good" : age < 86400 * 1.5 ? "warn" : "bad";
+            return (
+              <div key={f.task} className="flex items-center justify-between rounded-md border border-border px-2 py-1.5">
+                <span className="font-medium">{f.task}</span>
+                <Pill tone={tone as "good" | "bad" | "warn"} title={`${f.runs_24h} runs / ${f.fails_24h} failures in 24h; last n=${f.n}`}>{ago(f.last_ok)}</Pill>
+              </div>
+            );
+          })}
+        </div>
+      </Tile>
+    </div>
+  );
+}
