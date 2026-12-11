@@ -73,7 +73,7 @@ class CoinGecko:
         return await self.get("/rwas/issuers/list")
 
     # ---- Derivatives -------------------------------------------------------
-    async def derivatives(self, max_pages: int = 60) -> list[dict]:
+    async def derivatives(self, max_pages: int = 200) -> list[dict]:
         """All derivatives tickers (the endpoint pages at 100 per page)."""
         out: list[dict] = []
         for page in range(1, max_pages + 1):

@@ -289,11 +289,19 @@ async def task_titan(pool, http: Http) -> tuple[int, dict]:
     return n, {"tokens": len(toks), "cycle": cycle}
 
 
+_derivs_full_at = 0.0
+
+
 async def task_cg_derivs(pool, http: Http, cg: CoinGecko) -> tuple[int, dict]:
     if not cg.is_paid:
         return 0, {"skipped": "needs CoinGecko Pro/Analyst key"}
+    global _derivs_full_at
     ts = R.now()
-    tickers = await cg.derivatives()
+    full = time.time() - _derivs_full_at > float(os.getenv("CG_DERIVS_FULL_EVERY_S", "3600"))
+    # pages are roughly volume-sorted: the top pages every run, every page (~125) once an hour for long-tail coverage
+    tickers = await cg.derivatives(max_pages=200 if full else int(os.getenv("CG_DERIVS_PAGES", "15")))
+    if full:
+        _derivs_full_at = time.time()
     async with pool.connection() as conn:
         rwa2u = dict(await (await conn.execute("select distinct rwa_id, underlying from universe")).fetchall())
     rows = []
@@ -317,7 +325,8 @@ async def task_cg_derivs(pool, http: Http, cg: CoinGecko) -> tuple[int, dict]:
             if ts - m < dt.timedelta(minutes=30):
                 mins.add(m)
     revised = await D.recompute_fv(pool, sorted(mins)) if mins else 0
-    return n, {"tickers_total": len(tickers), "rwa_linked": n, "fv_minutes_revised": len(mins), "fv_rows": revised}
+    return n, {"tickers_total": len(tickers), "rwa_linked": n, "full_sweep": full, "fv_minutes_revised": len(mins),
+               "fv_rows": revised}
 
 
 # --------------------------------------------------------------------------------------------- onchain
