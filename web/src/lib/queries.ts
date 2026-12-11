@@ -375,3 +375,16 @@ export async function receipts() {
     `select r.*, u.token_symbol, u.issuer_name from receipts r left join universe u on u.mint = r.mint order by r.ts desc limit 200`,
   );
 }
+
+/** CEX spot venues for the same RWA (CoinGecko RWA tickers with depth), latest snapshot per pair. */
+export async function cexVenues(rwaId: string) {
+  return q<{ exchange: string; base: string; target: string; coin_id: string | null; last_usd: number | null; spread_pct: number | null;
+             depth_up_usd: number | null; depth_down_usd: number | null; volume_usd: number | null; trade_url: string | null; ts: string }>(
+    `select distinct on (exchange, base, target) exchange, base, target, coin_id, last_usd, spread_pct, depth_up_usd, depth_down_usd,
+            volume_usd, trade_url, ts
+     from cex_tickers where rwa_id = $1 and not is_dex and not coalesce(is_stale, false) and not coalesce(is_anomaly, false)
+       and ts > now() - interval '26 hours' and last_usd is not null
+     order by exchange, base, target, ts desc`,
+    [rwaId],
+  );
+}

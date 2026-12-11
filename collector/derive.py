@@ -28,7 +28,17 @@ async def _sym_map(pool) -> dict[str, list[str]]:
     return sym2u
 
 
+import asyncio as _asyncio  # noqa: E402
+
+_fv_lock = _asyncio.Lock()
+
+
 async def task_fv(pool, max_minutes: int = 240, include_current: bool = False) -> tuple[int, dict]:
+    async with _fv_lock:  # the refs task and the standalone task must not compute the same minutes twice
+        return await _task_fv(pool, max_minutes, include_current)
+
+
+async def _task_fv(pool, max_minutes: int = 240, include_current: bool = False) -> tuple[int, dict]:
     """Compute FV for every minute of ref_prices not yet in fv (oldest first, capped per run). The refs task calls
     this with include_current=True right after its poll is stored, so the FV of the current minute is ready within
     seconds; the standalone task only ever touches completed minutes."""

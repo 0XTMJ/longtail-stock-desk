@@ -5,7 +5,7 @@ import { TokenSearch } from "@/components/token-search";
 import { Cost, Empty, PageHeader, Pill, Tile } from "@/components/ui";
 import { ago, compactUsd, px, SIZES, shortAddr, venueLabel } from "@/lib/fmt";
 import {
-  costHistory, latestFv, latestQuotes, manifestBook, poolsFor, siblings, token, type QuoteCost,
+  cexVenues, costHistory, latestFv, latestQuotes, manifestBook, poolsFor, siblings, token, type QuoteCost,
 } from "@/lib/queries";
 import { fillMap } from "@/lib/queries";
 
@@ -34,11 +34,26 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
   const size = SIZES.includes(Number(sp.size) as (typeof SIZES)[number]) ? Number(sp.size) : 25000;
   const t = await token(sp.mint);
   if (!t) return <Empty>Unknown token. <Link className="text-primary" href="/fill">Search again</Link>.</Empty>;
-  const [fv, quotes, hist, book, pools, sibs] = await Promise.all([
+  const [fv, quotes, hist, book, pools, sibs, cex] = await Promise.all([
     latestFv(t.underlying), latestQuotes(t.mint), costHistory(t.mint, side, size), manifestBook(t.mint), poolsFor(t.mint), siblings(t.underlying),
+    cexVenues(t.rwa_id),
   ]);
   const sibMap = (await fillMap(size)).filter((r) => r.underlying === t.underlying && r.mint !== t.mint);
   const high = fv?.confidence === "high" && fv.fv != null;
+  // CEX spot estimate: half the quoted spread plus a linear-book impact (moving the price 2% consumes the ±2% depth,
+  // so the average fill for size S pays about 1% x S / depth), plus where the venue's last price sits against FV.
+  const cexRows = cex
+    .map((c) => {
+      const depth = side === "buy" ? c.depth_up_usd : c.depth_down_usd;
+      const mid = c.last_usd;
+      const lastDev = mid && fv?.fv ? (side === "buy" ? (mid / fv.fv - 1) * 1e4 : (1 - mid / fv.fv) * 1e4) : null;
+      const est = lastDev != null && high && depth && size <= depth && c.spread_pct != null
+        ? lastDev + (c.spread_pct * 100) / 2 + 100 * (size / depth)
+        : null;
+      return { ...c, depth, est };
+    })
+    .filter((c) => (c.volume_usd ?? 0) >= 1000)
+    .sort((a, b) => (a.est ?? 1e9) - (b.est ?? 1e9));
 
   // route table at the chosen size and side
   const atSize = quotes.filter((r) => r.side === side && r.size_usd === size);
@@ -237,6 +252,32 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
           <Sources>Sessions in New York time: regular 9:30–16:00, extended 4:00–9:30 and 16:00–20:00, overnight 20:00–4:00, weekend Fri 20:00 → Sun 20:00.</Sources>
         </Tile>
       </div>
+
+      <Tile title={`Off Solana: CEX spot venues for ${t.underlying} tokens · ${side} $${size.toLocaleString()} (estimate)`}>
+        {cexRows.length ? (
+          <div className="overflow-x-auto">
+            <table className="btst-table">
+              <thead><tr><th>Venue</th><th>Pair</th><th>Token (CoinGecko id)</th><th>Last vs FV</th><th>Spread</th><th>±2% depth</th><th>Est. cost vs FV</th><th>24h volume</th></tr></thead>
+              <tbody>
+                {cexRows.slice(0, 15).map((c) => (
+                  <tr key={c.exchange + c.base + c.target}>
+                    <td>{c.trade_url ? <a className="hover:text-primary" href={c.trade_url} target="_blank" rel="noreferrer">{c.exchange}</a> : c.exchange}</td>
+                    <td className="text-left">{c.base}/{c.target}</td>
+                    <td className="text-left text-muted-foreground">{c.coin_id}</td>
+                    <td>{c.last_usd && fv?.fv ? ((c.last_usd / fv.fv - 1) * 1e4).toFixed(1) : "–"}</td>
+                    <td>{c.spread_pct != null ? `${(c.spread_pct * 100).toFixed(1)} bps` : "–"}</td>
+                    <td>{compactUsd(c.depth)}</td>
+                    <td>{c.est != null ? <Cost v={c.est} /> : <span className="text-faint" title="size above the ±2% depth, or FV not high-confidence">–</span>}</td>
+                    <td>{compactUsd(c.volume_usd)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <Empty>CoinGecko lists no centralised spot venue with volume for {t.underlying} tokens.</Empty>}
+        <Sources>Estimate = last price vs FV + half the quoted spread + 100 bps × size ÷ ±2% depth (linear book). Withdrawing to Solana adds the venue&apos;s fee and time.</Sources>
+        <CoinGeckoAttribution what="Venues, spreads and depth" className="mt-1" />
+      </Tile>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Tile title={`Same stock, other issuers · $${size.toLocaleString()}`}>

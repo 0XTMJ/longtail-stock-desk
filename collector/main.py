@@ -329,6 +329,44 @@ async def task_cg_derivs(pool, http: Http, cg: CoinGecko) -> tuple[int, dict]:
                "fv_rows": revised}
 
 
+# --------------------------------------------------------------------------------------------- CEX spot
+_cex_done: dict[str, float] = {}
+
+
+async def task_cex_tickers(pool, cg: CoinGecko) -> tuple[int, dict]:
+    """Every venue a tokenized stock trades on (CoinGecko RWA tickers with depth): tier A/B hourly, C daily."""
+    if not cg.is_paid:
+        return 0, {"skipped": "needs CoinGecko Pro/Analyst key"}
+    async with pool.connection() as conn:
+        rwas = await (await conn.execute("select rwa_id, min(tier) from universe group by 1 order by 2, 1")).fetchall()
+    now = time.time()
+    due = [r for r in rwas if now - _cex_done.get(r[0], 0) > (3600 if r[1] in ("A", "B") else 86400) - 60]
+    cols = ["rwa_id", "exchange", "exchange_id", "base", "target", "coin_id", "is_dex", "last_usd", "spread_pct", "depth_up_usd",
+            "depth_down_usd", "volume_usd", "last_traded_at", "is_stale", "is_anomaly", "trade_url"]
+    n, deadline = 0, time.monotonic() + 25 * 60
+    for rwa_id, _tier in due:
+        if time.monotonic() > deadline:
+            break
+        try:
+            d = await cg.rwa_tickers(rwa_id)
+        except Exception as e:  # noqa: BLE001
+            log.warning("cex tickers %s failed: %s", rwa_id, e)
+            continue
+        _cex_done[rwa_id] = time.time()
+        rows = []
+        for t in (d.get("tickers") if isinstance(d, dict) else d) or []:
+            mk = t.get("market") or {}
+            base = t.get("base") or ""
+            lt = t.get("last_traded_at")
+            rows.append([rwa_id, mk.get("name"), mk.get("identifier"), base, t.get("target"), t.get("coin_id"), len(base) > 20,
+                         ((t.get("converted_last") or {}).get("usd")), t.get("bid_ask_spread_percentage"),
+                         t.get("cost_to_move_up_usd"), t.get("cost_to_move_down_usd"), ((t.get("converted_volume") or {}).get("usd")),
+                         dt.datetime.fromisoformat(lt.replace("Z", "+00:00")) if lt else None, t.get("is_stale"), t.get("is_anomaly"),
+                         t.get("trade_url")])
+        n += await insert_many(pool, "cex_tickers", cols, rows)
+    return n, {"due": len(due)}
+
+
 # --------------------------------------------------------------------------------------------- onchain
 async def task_mints(pool, http: Http) -> int:
     mints = list(dict.fromkeys([r["mint"] for r in await universe_rows(pool, ("A", "B", "C"))] + sorted(_extra_meta_mints)))
@@ -487,6 +525,7 @@ async def main() -> None:
         every(pool, "dart", float(os.getenv("QUOTE_INTERVAL_S", "600")), lambda: task_dart(pool, http), initial_delay_s=90),
         every(pool, "titan", float(os.getenv("QUOTE_INTERVAL_S", "600")), lambda: task_titan(pool, http), initial_delay_s=120),
         every(pool, "fv", 60, lambda: D.task_fv(pool), initial_delay_s=45),
+        every(pool, "cex_tickers", 900, lambda: task_cex_tickers(pool, cg), initial_delay_s=240),
         every(pool, "quote_costs", 120, lambda: D.task_quote_costs(pool), initial_delay_s=100),
         every(pool, "pool_fees", 3600, lambda: D.task_pool_fees(pool, http), initial_delay_s=150),
         every(pool, "markouts", 300, lambda: D.task_markouts(pool), initial_delay_s=200),
