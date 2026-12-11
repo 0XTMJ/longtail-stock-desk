@@ -76,10 +76,16 @@ def test_sources_from_refs_rules():
     assert srcs["hl:xyz"].weight > srcs["lighter"].weight
 
 
-def test_issuer_prices_only_in_regular_session():
-    meta = [{"stock_price": 125.8, "stock_source": "xstocks"}, {"stock_price": 125.82, "stock_source": "ondo"}]
-    assert len(issuer_sources(meta, dt.datetime(2026, 12, 11, 16, 0, tzinfo=UTC))) == 2
-    assert issuer_sources(meta, dt.datetime(2026, 12, 12, 16, 0, tzinfo=UTC)) == []
+def test_jupiter_stock_price_is_one_reference_that_never_votes():
+    meta = [{"stock_price": 125.8, "stock_source": "xstocks"}, {"stock_price": 125.8, "stock_source": "ondo"}]
+    srcs = issuer_sources(meta, dt.datetime(2026, 12, 11, 16, 0, tzinfo=UTC))
+    assert len(srcs) == 1 and srcs[0].kind == "reference"
+    r = consensus([sp("a", 126.7), sp("b", 126.8), sp("c", 126.75)] + srcs)
+    assert r.n_sources == 3 and r.fv == pytest.approx(126.75)
+    ref = [s for s in r.sources if s["source"] == "ref:jupiter_stock"][0]
+    assert ref["kept"] is False and ref["reason"] == "reference_only" and ref["dev_bps"] == pytest.approx(-74.95, abs=0.1)
+    # a reference alone never produces an FV
+    assert consensus(srcs).fv is None
 
 
 def test_aliases():

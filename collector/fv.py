@@ -97,7 +97,10 @@ def _quantile(xs: list[float], q: float) -> float:
 
 
 def consensus(prices: Iterable[SourcePx]) -> FV:
+    """Sources of kind "reference" are reported (deviation from FV) but never vote."""
     prices = [p for p in prices if p.price and p.price > 0 and math.isfinite(p.price)]
+    refs = [p for p in prices if p.kind == "reference"]
+    prices = [p for p in prices if p.kind != "reference"]
     report = []
     if not prices:
         return FV(None, None, 0, "none", report)
@@ -123,6 +126,8 @@ def consensus(prices: Iterable[SourcePx]) -> FV:
                 survivors.append(p)
         kept = survivors
     if not kept:
+        for p in refs:
+            report.append({"source": p.source, "price": p.price, "kind": p.kind, "kept": False, "reason": "reference_only"})
         return FV(None, None, 0, "none", report)
     fv = _wmedian([(p.price, max(p.weight, 1e-9)) for p in kept])
     xs = [p.price for p in kept]
@@ -130,6 +135,9 @@ def consensus(prices: Iterable[SourcePx]) -> FV:
     for p in kept:
         report.append({"source": p.source, "price": p.price, "kind": p.kind, "kept": True, "weight": p.weight,
                        "dev_bps": (p.price / fv - 1) * 1e4, **({"detail": p.detail} if p.detail else {})})
+    for p in refs:
+        report.append({"source": p.source, "price": p.price, "kind": p.kind, "kept": False, "reason": "reference_only",
+                       "dev_bps": (p.price / fv - 1) * 1e4})
     n = len(kept)
     return FV(fv, band, n, "high" if n >= MIN_SOURCES else "low", report)
 
@@ -203,11 +211,11 @@ def sources_from_refs(rows: list[dict], ts: dt.datetime) -> list[SourcePx]:
 
 
 def issuer_sources(meta_rows: list[dict], ts: dt.datetime) -> list[SourcePx]:
-    """Issuer reference prices for the underlying (Jupiter stockData: xStocks / Ondo), regular session only."""
-    if session(ts) != "regular":
+    """The underlying stock price Jupiter attaches to tokenized stocks (stockData). It is one feed shared by every
+    issuer's token (xStocks, Ondo and Backpack tokens all carry the same number), and it lags the perp consensus,
+    so it is reported as a reference (deviation shown) but never votes in the FV."""
+    px = [float(m["stock_price"]) for m in meta_rows if m.get("stock_price")]
+    if not px:
         return []
-    seen: dict[str, list[float]] = {}
-    for m in meta_rows:
-        if m.get("stock_price") and m.get("stock_source"):
-            seen.setdefault(f"issuer:{m['stock_source']}", []).append(float(m["stock_price"]))
-    return [SourcePx(k, _median(v), 1.0, "issuer") for k, v in seen.items()]
+    return [SourcePx("ref:jupiter_stock", _median(px), 0.0, "reference",
+                     {"issuers": sorted({m.get("stock_source") for m in meta_rows if m.get("stock_source")})})]

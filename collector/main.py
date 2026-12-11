@@ -72,10 +72,32 @@ async def task_universe(pool, http: Http, cg: CoinGecko) -> tuple[int, dict]:
     B = next M, C = the rest (the long tail). Upserts as it goes so a slow keyless run is still useful."""
     markets = await cg.rwas_markets_all()
     by_vol = sorted(markets, key=lambda m: -((m.get("tokenized_market_data") or {}).get("total_volume") or 0))
+    fresh_h = float(os.getenv("UNIVERSE_FRESH_H", "20"))
+    async with pool.connection() as conn:
+        seen = dict(await (await conn.execute(
+            "select rwa_id, has_solana from rwa_seen where checked_at > now() - make_interval(hours => %s)", (fresh_h,))).fetchall())
+        cur = await conn.execute("select rwa_id, mint, underlying, name, asset_type, token_id, token_symbol, issuer_id, issuer_name "
+                                 "from universe")
+        known: dict[str, list] = {}
+        for r in await cur.fetchall():
+            known.setdefault(r[0], []).append(r)
     n_a = n_b = n_c = calls = n_rows = 0
     rows: list = []
     for rank, m in enumerate(by_vol, 1):
         tier = "A" if n_a < TIER_A_N else ("B" if n_b < TIER_B_N else "C")
+        tm = m.get("tokenized_market_data") or {}
+        if m["id"] in seen:  # checked recently: re-tier from stored rows without another detail call
+            if not seen[m["id"]] or m["id"] not in known:
+                continue
+            for r in known[m["id"]]:
+                rows.append((r[1], r[0], r[2], r[3], r[4], r[5], r[6], r[7], r[8], tier, tm.get("market_cap"),
+                             tm.get("total_volume"), None, None, rank, tm.get("current_price")))
+            n_a, n_b, n_c = n_a + (tier == "A"), n_b + (tier == "B"), n_c + (tier == "C")
+            if len(rows) >= 50:
+                await _upsert_universe(pool, rows)
+                n_rows += len(rows)
+                rows = []
+            continue
         try:
             detail = await cg.rwa(m["id"])
         except Exception as e:  # noqa: BLE001
@@ -83,9 +105,12 @@ async def task_universe(pool, http: Http, cg: CoinGecko) -> tuple[int, dict]:
             continue
         calls += 1
         toks = solana_tokens(detail, m)
+        async with pool.connection() as conn:
+            await conn.execute("insert into rwa_seen (rwa_id, has_solana) values (%s, %s) on conflict (rwa_id) do update "
+                               "set has_solana = excluded.has_solana, checked_at = now()", (m["id"], bool(toks)))
         if not toks:
             continue
-        tm, pm = m.get("tokenized_market_data") or {}, detail.get("perps_market_data") or {}
+        pm = detail.get("perps_market_data") or {}
         for t in toks:
             rows.append((t["mint"], t["rwa_id"], t["underlying"], t["name"], t["asset_type"], t["token_id"],
                          t["token_symbol"], t["issuer_id"], t["issuer_name"], tier, tm.get("market_cap"),
@@ -111,8 +136,8 @@ async def _upsert_universe(pool, rows) -> None:
              on conflict (mint) do update set rwa_id=excluded.rwa_id, underlying=excluded.underlying, name=excluded.name,
                asset_type=excluded.asset_type, token_id=excluded.token_id, token_symbol=excluded.token_symbol,
                issuer_id=excluded.issuer_id, issuer_name=excluded.issuer_name, tier=excluded.tier,
-               tok_mcap=excluded.tok_mcap, tok_vol=excluded.tok_vol, perp_vol=excluded.perp_vol,
-               perp_oi=excluded.perp_oi, rank_vol=excluded.rank_vol, cg_price=excluded.cg_price, updated_at=now()"""
+               tok_mcap=excluded.tok_mcap, tok_vol=excluded.tok_vol, perp_vol=coalesce(excluded.perp_vol, universe.perp_vol),
+               perp_oi=coalesce(excluded.perp_oi, universe.perp_oi), rank_vol=excluded.rank_vol, cg_price=excluded.cg_price, updated_at=now()"""
     async with pool.connection() as conn:
         async with conn.cursor() as cur:
             await cur.executemany(sql, rows)
