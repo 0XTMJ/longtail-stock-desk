@@ -1,0 +1,56 @@
+import "server-only";
+import { q1 } from "@/lib/db";
+
+export const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+export const JUP = process.env.JUPITER_BASE_URL ?? "https://lite-api.jup.ag";
+
+export type MintCtx = {
+  mint: string;
+  underlying: string;
+  token_symbol: string;
+  decimals: number | null;
+  effective_mult: number | null;
+  usd_price: number | null;
+  fv: number | null;
+  fv_conf: string | null;
+  fv_ts: string | null;
+};
+
+export async function mintCtx(mint: string): Promise<MintCtx | null> {
+  return q1<MintCtx>(
+    `select u.mint, u.underlying, u.token_symbol, mi.decimals, mi.effective_mult,
+            (select usd_price from token_meta t where t.mint = u.mint order by ts desc limit 1) usd_price,
+            f.fv, f.confidence fv_conf, f.ts fv_ts
+     from universe u left join mint_info mi on mi.mint = u.mint
+     left join lateral (select fv, confidence, ts from fv where fv.underlying = u.underlying order by ts desc limit 1) f on true
+     where u.mint = $1`,
+    [mint],
+  );
+}
+
+/** UI amount = raw x multiplier / 10^decimals (Token-2022 scaled UI amount). Null when the mint state is unknown. */
+export function uiScale(c: MintCtx): number | null {
+  if (c.decimals == null || !c.effective_mult) return null;
+  return c.effective_mult / 10 ** c.decimals;
+}
+
+/** Effective USD per UI token and cost vs FV (positive = worse than FV). */
+export function price(c: MintCtx, side: "buy" | "sell", inAmount: number, outAmount: number) {
+  const scale = uiScale(c);
+  if (!scale || !inAmount || !outAmount) return { px: null, cost_bps: null };
+  const usd = side === "buy" ? inAmount / 1e6 : outAmount / 1e6;
+  const qty = side === "buy" ? outAmount * scale : inAmount * scale;
+  const px = usd / qty;
+  const ratio = c.usd_price && c.fv ? c.usd_price / c.fv : null;
+  const unitOk = ratio != null && ratio > 0.85 && ratio < 1.15;
+  const cost_bps =
+    c.fv && c.fv_conf === "high" && unitOk ? (side === "buy" ? (px / c.fv - 1) * 1e4 : (1 - px / c.fv) * 1e4) : null;
+  return { px, cost_bps };
+}
+
+export function sellAmountRaw(c: MintCtx, sizeUsd: number): number | null {
+  const scale = uiScale(c);
+  const p = c.fv ?? c.usd_price;
+  if (!scale || !p) return null;
+  return Math.floor(sizeUsd / p / scale);
+}

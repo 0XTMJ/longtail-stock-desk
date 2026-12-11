@@ -180,6 +180,10 @@ async def task_refs(pool, http: Http) -> tuple[int, dict]:
         rows = [[r[c] if c != "extra" else j(r[c]) for c in R.COLS] for r in res]
         per[name] = await insert_many(pool, "ref_prices", R.COLS, rows)
         total += per[name]
+    try:
+        per["fv"] = (await D.task_fv(pool, max_minutes=5, include_current=True))[0]
+    except Exception as e:  # noqa: BLE001
+        log.warning("fv after refs failed: %s", e)
     return total, per
 
 

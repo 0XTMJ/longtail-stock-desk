@@ -20,8 +20,10 @@ async def _underlyings(pool) -> list[str]:
         return [r[0] for r in await (await conn.execute("select distinct underlying from universe where underlying is not null")).fetchall()]
 
 
-async def task_fv(pool, max_minutes: int = 240) -> tuple[int, dict]:
-    """Compute FV for every complete minute of ref_prices not yet in fv (oldest first, capped per run)."""
+async def task_fv(pool, max_minutes: int = 240, include_current: bool = False) -> tuple[int, dict]:
+    """Compute FV for every minute of ref_prices not yet in fv (oldest first, capped per run). The refs task calls
+    this with include_current=True right after its poll is stored, so the FV of the current minute is ready within
+    seconds; the standalone task only ever touches completed minutes."""
     unders = await _underlyings(pool)
     sym2u: dict[str, list[str]] = {}
     for u in unders:
@@ -32,8 +34,8 @@ async def task_fv(pool, max_minutes: int = 240) -> tuple[int, dict]:
         mins = [r[0] for r in await (await conn.execute("""
             select distinct date_trunc('minute', ts) m from ref_prices
             where ts > coalesce(%s, now() - interval '30 days') + interval '59 seconds'
-              and ts < date_trunc('minute', now())
-            order by m limit %s""", (last, max_minutes))).fetchall()]
+              and (%s or ts < date_trunc('minute', now()))
+            order by m limit %s""", (last, include_current, max_minutes))).fetchall()]
     n = 0
     cols = ["ts", "underlying", "fv", "band_bps", "n_sources", "confidence", "session", "sources"]
     for m in mins:
