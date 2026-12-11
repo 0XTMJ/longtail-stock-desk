@@ -10,7 +10,7 @@ Tasks (all append-only into Postgres):
   refs       60 s      perp DEX / oracle reference prices (Hyperliquid HIP-3, Lighter, Aster, Pacifica, Ostium, Pyth)
   quotes     10 min    Jupiter Metis + Ultra (JupiterZ RFQ) quote ladder for tier A
   quotes_b   60 min    same for tier B (3 sizes)
-  quotes_c   12 h      same for tier C, the long tail (2 sizes)
+  quotes_c   30 min    tier C, the long tail (2 sizes): resumable sweep, each mint re-quoted every 11 h
   dart       10 min    Titan DART quotes for supported stock pairs
   titan      10 min    Titan Gateway quotes (only when TITAN_API_KEY is set; RFQ providers need enabling by Titan)
   cg_derivs  10 min    CoinGecko derivatives tickers linked to RWAs (only with a CoinGecko Pro key)
@@ -214,8 +214,17 @@ async def _store_quotes(pool, rows: list[dict]) -> int:
 _metis_untradable: dict[str, float] = {}   # mint -> until (Metis says "not tradable": skip for 6 h)
 
 
-async def task_quotes(pool, http: Http, tiers=("A",), sizes: list[float] | None = None, tag: str = "jup") -> tuple[int, dict]:
+async def task_quotes(pool, http: Http, tiers=("A",), sizes: list[float] | None = None, tag: str = "jup",
+                      fresh_s: float = 0) -> tuple[int, dict]:
+    """Quote ladder for the given tiers. With fresh_s, mints already quoted within fresh_s seconds are skipped, so a
+    long sweep (tier C takes hours) resumes after a restart instead of starting over."""
     toks = await universe_rows(pool, tiers)
+    if fresh_s:
+        async with pool.connection() as conn:
+            recent = {r[0] for r in await (await conn.execute(
+                "select distinct mint from quotes where ts > now() - %s * interval '1 second' and venue = 'jupiter_ultra'",
+                (fresh_s,))).fetchall()}
+        toks = [t for t in toks if t["mint"] not in recent]
     meta = await latest_meta(pool, [t["mint"] for t in toks])
     cycle = f"{tag}-" + dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M")
     n, errs, skipped = 0, 0, 0
@@ -519,9 +528,9 @@ async def main() -> None:
         every(pool, "manifest", 600, lambda: task_manifest(pool, http), initial_delay_s=70),
         every(pool, "quotes", float(os.getenv("QUOTE_INTERVAL_S", "600")), lambda: task_quotes(pool, http), initial_delay_s=60),
         every(pool, "quotes_b", float(os.getenv("QUOTE_B_INTERVAL_S", "3600")),
-              lambda: task_quotes(pool, http, ("B",), [1000.0, 25000.0, 100000.0], "jupB"), initial_delay_s=300),
-        every(pool, "quotes_c", float(os.getenv("QUOTE_C_INTERVAL_S", "43200")),
-              lambda: task_quotes(pool, http, ("C",), [1000.0, 25000.0], "jupC"), initial_delay_s=900),
+              lambda: task_quotes(pool, http, ("B",), [1000.0, 25000.0, 100000.0], "jupB", fresh_s=3000), initial_delay_s=300),
+        every(pool, "quotes_c", float(os.getenv("QUOTE_C_INTERVAL_S", "1800")),
+              lambda: task_quotes(pool, http, ("C",), [1000.0, 25000.0], "jupC", fresh_s=11 * 3600), initial_delay_s=420),
         every(pool, "dart", float(os.getenv("QUOTE_INTERVAL_S", "600")), lambda: task_dart(pool, http), initial_delay_s=90),
         every(pool, "titan", float(os.getenv("QUOTE_INTERVAL_S", "600")), lambda: task_titan(pool, http), initial_delay_s=120),
         every(pool, "fv", 60, lambda: D.task_fv(pool), initial_delay_s=45),
