@@ -218,3 +218,160 @@ export async function fillMap(size: number, tiers: string[] = ["A", "B", "C"]): 
     [size, tiers],
   );
 }
+
+// ------------------------------------------------------------------------------------------ consistency
+export async function underlyingsWithFv() {
+  return q<{ underlying: string; n: number; band: number | null; conf: string; tier: string | null }>(
+    `select f.underlying, f.n_sources n, f.band_bps band, f.confidence conf,
+            (select min(tier) from universe u where u.underlying = f.underlying) tier
+     from fv f where f.ts = (select max(ts) from fv) order by tier nulls last, n desc`,
+  );
+}
+
+/** Dispersion: how well-defined is the price, by session and tier. */
+export async function dispersionBySession() {
+  return q<{ tier: string; session: string; names: number; n_med: number; band_med: number | null; high_share: number }>(
+    `select u.tier, f.session, count(distinct f.underlying)::int names,
+            percentile_cont(0.5) within group (order by f.n_sources) n_med,
+            percentile_cont(0.5) within group (order by f.band_bps) band_med,
+            avg((f.confidence = 'high')::int)::float high_share
+     from fv f join (select underlying, min(tier) tier from universe group by 1) u on u.underlying = f.underlying
+     group by 1, 2 order by 1, 2`,
+  );
+}
+
+/** Universe coverage: how many underlyings have any reference price / a high-confidence FV right now. */
+export async function fvCoverage() {
+  return q<{ tier: string; names: number; with_fv: number; high: number }>(
+    `with latest as (select underlying, confidence from fv where ts > now() - interval '5 minutes'
+                     and ts = (select max(ts) from fv))
+     select u.tier, count(*)::int names, count(l.underlying)::int with_fv, count(*) filter (where l.confidence = 'high')::int high
+     from (select underlying, min(tier) tier from universe group by 1) u left join latest l on l.underlying = u.underlying
+     group by 1 order by 1`,
+  );
+}
+
+/** Cross-issuer gaps: each issuer token's executable mid ($1k buy/sell) and Jupiter price vs FV. */
+export async function issuerGaps(underlying: string) {
+  return q<{ mint: string; token_symbol: string; issuer_name: string; buy_px: number | null; sell_px: number | null; buy_cost: number | null;
+             sell_cost: number | null; jup_px: number | null; fv: number | null; ts: string | null }>(
+    `select u.mint, u.token_symbol, u.issuer_name,
+            (select px from quote_costs q where q.mint = u.mint and side = 'buy' and size_usd = 1000 and ok order by ts desc limit 1) buy_px,
+            (select px from quote_costs q where q.mint = u.mint and side = 'sell' and size_usd = 1000 and ok order by ts desc limit 1) sell_px,
+            (select min(cost_bps) from quote_costs q where q.mint = u.mint and side = 'buy' and size_usd = 1000 and ts > now() - interval '13 hours') buy_cost,
+            (select min(cost_bps) from quote_costs q where q.mint = u.mint and side = 'sell' and size_usd = 1000 and ts > now() - interval '13 hours') sell_cost,
+            (select usd_price from token_meta t where t.mint = u.mint order by ts desc limit 1) jup_px,
+            (select fv from fv where fv.underlying = u.underlying order by ts desc limit 1) fv,
+            (select ts from quote_costs q where q.mint = u.mint order by ts desc limit 1) ts
+     from universe u where u.underlying = $1 order by u.issuer_name`,
+    [underlying],
+  );
+}
+
+export async function sourceDevSeries(underlying: string, hours = 24) {
+  return q<{ ts: string; source: string; dev: number | null }>(
+    `select f.ts, s->>'source' source, (s->>'dev_bps')::float dev
+     from fv f, jsonb_array_elements(f.sources) s
+     where f.underlying = $1 and f.ts > now() - make_interval(hours => $2::int) and extract(minute from f.ts)::int % 5 = 0
+     order by f.ts`,
+    [underlying, hours],
+  );
+}
+
+/** Per-source deviation from FV across the universe, by session: who leads, who lags. */
+export async function sourceBias() {
+  return q<{ source: string; session: string; n: number; med_abs: number | null; med: number | null; rejected: number }>(
+    `select s->>'source' source, f.session, count(*)::int n,
+            percentile_cont(0.5) within group (order by abs((s->>'dev_bps')::float)) med_abs,
+            percentile_cont(0.5) within group (order by (s->>'dev_bps')::float) med,
+            avg((not (s->>'kept')::boolean and coalesce(s->>'reason', '') <> 'reference_only')::int)::float rejected
+     from fv f, jsonb_array_elements(f.sources) s
+     where f.ts > now() - interval '7 days' and f.confidence = 'high' and (s->>'dev_bps') is not null
+     group by 1, 2 having count(*) > 50 order by 1, 2`,
+  );
+}
+
+/** Weekend scoreboard: which source's last pre-open price best predicted the Monday open. */
+export async function weekendScoreboard(preOpen: string, openFrom: string, openTo: string, fridayClose: string) {
+  return q<{ source: string; names: number; med_err_bps: number | null; naive_err_bps: number | null; beat_naive: number; dir_hit: number | null }>(
+    `with op as (select underlying, avg(fv) open_px from fv where ts >= $2 and ts < $3 and confidence = 'high' group by 1),
+          fri as (select distinct on (underlying) underlying, fv fri_px from fv where ts <= $4 and ts > $4::timestamptz - interval '3 hours'
+                  and confidence = 'high' order by underlying, ts desc),
+          pre as (select distinct on (f.underlying, s->>'source') f.underlying, s->>'source' src, (s->>'price')::float px
+                  from fv f, jsonb_array_elements(f.sources) s
+                  where f.ts <= $1 and f.ts > $1::timestamptz - interval '30 minutes' and coalesce(s->>'reason', '') not in ('collision')
+                  order by f.underlying, s->>'source', f.ts desc),
+          tok as (select distinct on (u.underlying, u.issuer_name) u.underlying, 'tokenized:' || lower(u.issuer_name) src, t.usd_price px
+                  from token_meta t join universe u on u.mint = t.mint
+                  where t.ts <= $1 and t.ts > $1::timestamptz - interval '30 minutes' and u.tier in ('A', 'B')
+                  order by u.underlying, u.issuer_name, t.ts desc),
+          allp as (select * from pre union all select * from tok)
+     select a.src source, count(*)::int names,
+            percentile_cont(0.5) within group (order by abs(a.px / op.open_px - 1) * 1e4) med_err_bps,
+            percentile_cont(0.5) within group (order by abs(fri.fri_px / op.open_px - 1) * 1e4) naive_err_bps,
+            avg((abs(a.px / op.open_px - 1) < abs(fri.fri_px / op.open_px - 1))::int)::float beat_naive,
+            avg((sign(a.px - fri.fri_px) = sign(op.open_px - fri.fri_px))::int) filter (where op.open_px <> fri.fri_px)::float dir_hit
+     from allp a join op on op.underlying = a.underlying join fri on fri.underlying = a.underlying
+     where a.px / op.open_px between 0.7 and 1.3
+     group by 1 having count(*) >= 3 order by med_err_bps`,
+    [preOpen, openFrom, openTo, fridayClose],
+  );
+}
+
+// ------------------------------------------------------------------------------------------ LP
+export type LpStats = {
+  pool: string; mint: string; underlying: string; token_symbol: string; issuer: string; dex: string; name: string;
+  n_trades: number; n_marked: number; volume_usd: number; fee_lp: number | null; fee_src: string | null; fee_usd: number | null;
+  edge0_usd: number | null; mo_1m_usd: number | null; mo_5m_usd: number | null; mo_1h_usd: number | null;
+  ci_lo: number | null; ci_hi: number | null; avg_liq: number | null; hours: number; fee_apr_bps: number | null;
+  net_apr_bps: number | null; verdict: string; first_ts: string; last_ts: string; updated_at: string;
+  by_session: Record<string, { n: number; volume: number; fee: number; edge0: number; mo_5m: number; mo_1h: number }> | null;
+  by_size: Record<string, { n: number; volume: number; fee: number; edge0: number; mo_5m: number; mo_1h: number }> | null;
+};
+
+export async function lpList(): Promise<LpStats[]> {
+  return q<LpStats>(`select * from lp_stats where n_trades > 0 order by volume_usd desc nulls last limit 300`);
+}
+
+export async function lpPool(pool: string): Promise<LpStats | null> {
+  return q1<LpStats>(`select * from lp_stats where pool = $1`, [pool]);
+}
+
+export async function poolMeta(pool: string) {
+  return q1<{ pool: string; mint: string; dex: string; name: string; reserve_usd: number | null; vol_h24: number | null; tx_h24: number | null;
+              fee_total: number | null; fee_lp: number | null; src: string | null; ts: string }>(
+    `select p.pool, p.mint, p.dex, p.name, p.reserve_usd, p.vol_h24, p.tx_h24, pf.fee_total, pf.fee_lp, pf.src, p.ts
+     from pools p left join pool_fees pf on pf.pool = p.pool where p.pool = $1 order by p.ts desc limit 1`,
+    [pool],
+  );
+}
+
+/** Cumulative LP P&L components through time (hourly), for one pool. */
+export async function lpCumulative(pool: string) {
+  return q<{ ts: string; fee: number; edge0: number; mo_5m: number; mo_1h: number; volume: number; n: number }>(
+    `select date_trunc('hour', ts) ts, coalesce(sum(fee_usd), 0) fee, coalesce(sum(edge0_usd), 0) edge0,
+            coalesce(sum(mo_5m_usd), 0) mo_5m, coalesce(sum(mo_1h_usd), 0) mo_1h, sum(notional_usd) volume, count(*)::int n
+     from trade_markouts where pool = $1 and fv0 is not null group by 1 order by 1`,
+    [pool],
+  );
+}
+
+export async function screen() {
+  return q<{ pool: string; mint: string; underlying: string; token_symbol: string; issuer: string; dex: string; name: string;
+             liquidity: number | null; vol_h24: number | null; turnover: number | null; fee_lp: number | null; net_apr_bps: number | null;
+             verdict: string | null; fv_sources: number | null; fv_band_bps: number | null; sigma_ann: number | null; lvr_apr_bps: number | null;
+             hedge_venue: string | null; hedge_vol_24h: number | null; rfq_crossover: number | null; capacity_usd: number | null;
+             category: string; reason: string; updated_at: string }>(
+    `select * from lp_screen order by case category when 'lp_hedged' then 0 when 'lp_unhedged' then 1 when 'insufficient' then 2
+       when 'avoid' then 3 else 4 end, net_apr_bps desc nulls last, vol_h24 desc nulls last`,
+  );
+}
+
+export async function receipts() {
+  return q<{ id: number; ts: string; wallet: string; mint: string; underlying: string | null; side: string; size_usd: number | null;
+             router: string | null; fv: number | null; fv_conf: string | null; quoted_px: number | null; actual_px: number | null;
+             quoted_cost_bps: number | null; actual_cost_bps: number | null; slippage_bps: number | null; signature: string | null;
+             status: string | null; error: string | null; token_symbol: string | null; issuer_name: string | null }>(
+    `select r.*, u.token_symbol, u.issuer_name from receipts r left join universe u on u.mint = r.mint order by r.ts desc limit 200`,
+  );
+}

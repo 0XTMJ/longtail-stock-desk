@@ -4,7 +4,7 @@ import { Cost, PageHeader, Pill, Stat, Tile } from "@/components/ui";
 import { ago } from "@/lib/fmt";
 import { dataCounts, fillMap, freshness, universeCounts } from "@/lib/queries";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 const routeName = (r: string | null) => {
   if (!r) return "–";

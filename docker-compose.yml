@@ -26,5 +26,17 @@ services:
     restart: unless-stopped
     deploy: { resources: { limits: { cpus: "1", memory: 1g } } }
     logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+  web:
+    build: ./web
+    environment:
+      DATABASE_URL: postgresql://desk:${POSTGRES_PASSWORD}@postgres:5432/desk
+      JUPITER_BASE_URL: ${JUPITER_BASE_URL:-https://lite-api.jup.ag}
+    # No published port by default. To expose it, set WEB_BIND (e.g. 127.0.0.1:3071) and put a reverse proxy in front.
+    ports: ["${WEB_BIND:-127.0.0.1:3071}:3071"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+    deploy: { resources: { limits: { cpus: "1", memory: 768m } } }
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "3" } }
 volumes:
   pgdata: {}
