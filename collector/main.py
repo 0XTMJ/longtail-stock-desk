@@ -372,7 +372,7 @@ async def task_trades(pool, cg: CoinGecko) -> tuple[int, dict]:
         act = await (await conn.execute("""
             select distinct on (pool) pool, vol_h24, tx_h24 from pools where ts > now() - interval '26 hours'
             order by pool, ts desc""")).fetchall()
-    active = sorted([(p, v or 0) for p, v, tx in act if (v or 0) >= float(os.getenv("TRADES_MIN_VOL", "100")) or (tx or 0) >= 3],
+    active = sorted([(p, v or 0) for p, v, tx in act if (v or 0) >= float(os.getenv("TRADES_MIN_VOL", "500")) or (tx or 0) >= 30],
                     key=lambda x: -x[1])
     now = time.time()
     due = [p for p, _ in active if _trade_due.get(p, 0) <= now][:int(os.getenv("TRADES_PER_TICK", "12"))]
@@ -390,7 +390,7 @@ async def task_trades(pool, cg: CoinGecko) -> tuple[int, dict]:
             span = (max(tss) - min(tss)).total_seconds() if tss else 600
             _trade_due[p] = time.time() + min(3600.0, max(90.0, 0.6 * span))
         else:
-            _trade_due[p] = time.time() + 3 * 3600
+            _trade_due[p] = time.time() + 6 * 3600   # under 300 trades in 24 h: the next poll still sees them all
         n += await insert_many(pool, "pool_trades", OC.TRADE_COLS, [[t[c] for c in OC.TRADE_COLS] for t in trades],
                                on_conflict="on conflict (trade_id) do nothing")
     return n, {"active_pools": len(active), "polled": len(due), "saturated": full}

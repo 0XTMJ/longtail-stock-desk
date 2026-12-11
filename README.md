@@ -1,45 +1,110 @@
 # Long-Tail Stock Desk
 
-Where do you get filled on tokenized stocks on Solana, are the prices consistent, does liquidity provision pay, and where does it make sense to LP: across ~750 tokenized names, from NVDA to the long tail.
+**Where do you get filled on tokenized stocks on Solana, is the price even well defined, and does providing liquidity pay?**
+Across every tokenized stock and ETF in CoinGecko's RWA universe that has a Solana token (786 underlyings, 1,103 mints, 13+ issuers), from NVDA down to the long tail.
 
-Built for the CoinGecko API x Superteam **Long Tail** hackathon on Solana (1-15 Dec 2026).
+Built for the CoinGecko API × Superteam **Long Tail** hackathon, Trading & Financial Markets track (1–15 Dec 2026).
 
-> Status: data collection is running; the app is under construction. Sections marked TODO are filled in before submission.
+- **Live app:** _URL added at submission_
+- **Demo video (3 min):** _link added at submission_ · script in [`docs/demo-script.md`](docs/demo-script.md)
 
-## What it does
+> Screenshots: _added at submission_ (`docs/screenshots/`).
 
-TODO
+## What it answers
 
-## How CoinGecko API is used
+| Question | Page | How |
+| --- | --- | --- |
+| **Where do you get filled?** | `/fill` | Every route (Jupiter Metis AMM routing, Jupiter Ultra incl. JupiterZ RFQ, Titan DART / Gateway, the Manifest order book) quoted on a $1k–$250k ladder, both sides, priced **all-in against a multi-source fair value**. Fillable size within 25/50/100 bps, where RFQ overtakes the AMM, cost by session, cheaper sibling tokens from other issuers, and a **live quote you sign in your own wallet**. |
+| **Are the prices consistent?** | `/consistency` | A consensus fair value per underlying per minute from perp DEXs (Hyperliquid HIP-3 builder dexes, Lighter, Aster, Pacifica, Ostium) and CEX perps (CoinGecko derivatives linked by `rwa_id`), with collision and MAD rejection. Per-source deviations, band by session, universe coverage (how many names have a defined price at all), cross-issuer gaps, and a **weekend price-discovery scoreboard** (which source's weekend price best predicted the Monday 14 Dec open). |
+| **Do LPs get rewarded?** | `/lp` | Every swap in every tokenized-stock pool (CoinGecko onchain trades) marked against FV at the trade, +1 m, +5 m and +1 h. Fees vs adverse selection, by session and trade size, 90% bootstrap CI, verdict (none under 30 trades). Pool fees read **onchain**. |
+| **Where does LP make sense?** | `/screen` | Every pool with ≥ $1k liquidity: net LP return after markouts, fee APR vs perp-implied LVR, FV quality, hedge venue, capacity at a 10% hurdle, RFQ competition, one-line reason, sorted into *LP hedged / LP unhedged / avoid / liquidity without flow*. |
+| **Do the quotes hold?** | `/receipts` | Real swaps signed from the fill desk: quoted vs executed vs FV. |
 
-TODO: list of endpoints and what each drives (see `common/coingecko.py`).
+Every formula and source is on `/method`.
+
+## How the CoinGecko API is used
+
+CoinGecko is the backbone: it defines the universe, supplies the pool and trade data behind every LP number, and supplies the CEX perps that make the fair value independent of any one venue. Attribution ("data provided by CoinGecko") is shown on every view that uses it.
+
+| Endpoint | Used for | Cadence |
+| --- | --- | --- |
+| `GET /rwas/markets` (paged) | The universe: every tokenized RWA ranked by tokenized 24h volume into tiers A (top 12), B (next 40), C (every other name with a Solana token) | daily |
+| `GET /rwas/{id}?tokens=true&tokenized_market_data=true&perps_market_data=true` | Solana mint, issuer and type of every token; perp volume / OI | daily (resumable) |
+| `GET /derivatives` (paged) | CEX perp tickers with `rwa_id` (Binance, Bybit, OKX, Gate, MEXC, XT, …): folded into one volume-weighted fair-value source, timed by `last_traded_at`; also the hedge-venue map | every 5 min |
+| `GET /onchain/networks/solana/tokens/{mint}/pools` | Every Solana pool of every token: DEX, liquidity, volume, swaps | A hourly, B 4-hourly, C daily |
+| `GET /onchain/networks/solana/pools/multi/{addrs}?include_composition=true` | Pool fee and base/quote liquidity where available | with pools |
+| `GET /onchain/networks/solana/pools/{pool}/trades` | Every swap, polled adaptively (busy pools every few minutes so none of the latest-300 window is missed), deduplicated: the input to LP markouts | continuous |
+
+Client: [`common/coingecko.py`](common/coingecko.py) (Pro key → `pro-api`; without a key the onchain calls fall back to CoinGecko's public GeckoTerminal API, so the app still runs keyless).
 
 ## How Solana is used
 
-TODO
+- **Wallet signing.** Wallet Standard connect (Phantom, Backpack, Solflare, …). `/fill` requests a Jupiter Ultra order for the connected wallet, prices it against the fair value, asks the wallet to **sign** the transaction, submits the signed bytes and stores a receipt (quoted vs executed amounts vs FV). Keys never leave the wallet.
+- **Onchain reads.** Token-2022 **scaled-UI-amount multipliers** for every mint (`getMultipleAccounts`, jsonParsed), using the new multiplier once its effective timestamp passes; pool **fee configs decoded from account data** for Orca Whirlpool, Raydium CLMM (via `AmmConfig`) and Meteora DLMM.
+- **Solana venues as data.** Jupiter (Metis, Ultra / JupiterZ RFQ), Titan (DART, Gateway), Manifest order books for every universe market, Pacifica (Solana perp DEX) as a fair-value source and hedge venue.
 
-## Run it locally
+## Findings so far (live numbers on the site)
+
+- **Ondo's long tail is RFQ-only and fills tight.** Jupiter's AMM router reports Ondo long-tail tokens (e.g. CRDOon, TSMon) as "not tradable", yet JupiterZ RFQ fills them at $25k–$250k with near-zero price impact (MUON: ~13 bps all-in at $25k including Ultra's 10 bps fee).
+- **Units are a trap.** CoinGecko onchain trade amounts and prices for Token-2022 scaled-UI tokens are per raw (pre-scaled) unit: NVDAx (multiplier 1.0028) trades read +29 bps above fair value before correction and +1 bps after; MCDx (1.026) +279 bps. Jupiter Ultra's `outAmount` is net of its 10 bps fee while Metis quotes carry none: comparing them raw makes RFQ look worse than it is.
+- **Jupiter's stock price is one lagging feed.** The `stockData.price` on xStocks, Ondo and Backpack tokens is identical across issuers and trailed the perp consensus by ~80 bps during a fast NVDA move, so it is shown for comparison but never votes.
+- **CoinGecko derivatives are 5-minute snapshots** that arrive 1–6 minutes late (`last_traded_at`): we time them by trade time and revise past fair-value minutes when they land, rather than carrying stale prints forward.
+
+## Run it
+
+Requirements: Docker. Optional keys go in `.env` (see [`.env.example`](.env.example)); everything runs keyless with lower limits.
 
 ```bash
-cp .env.example .env    # set POSTGRES_PASSWORD; add your CoinGecko key if you have one
-docker compose up -d --build
-docker compose logs -f collector
+cp .env.example .env              # set POSTGRES_PASSWORD; add COINGECKO_PRO_API_KEY if you have one
+docker compose up -d --build      # postgres + collector + web
+open http://127.0.0.1:3071        # the web app (bound to loopback; put a reverse proxy in front to publish it)
+docker compose logs -f collector  # watch tasks run: universe, refs, fv, quotes, pools, trades, markouts, ...
 ```
 
-Without Docker: Python 3.12, `pip install -r requirements.txt`, set `DATABASE_URL`, then `python -m collector.main`.
-`python -m collector.main --dry-run` hits each source once without a database.
+The first CoinGecko universe sweep takes ~2 minutes with a key (much longer keyless); reference prices and fair values start within a minute; markouts appear once trades are an hour old.
 
-## Repository layout
+Without Docker: Python 3.12 (`pip install -r requirements-dev.txt`), `DATABASE_URL=… python -m collector.main`; Node 22 + pnpm, `cd web && pnpm install && DATABASE_URL=… pnpm dev`. `python -m collector.main --dry-run` hits each source once without a database.
 
-- `common/`: shared utilities (CoinGecko client, HTTP with rate limits, Jupiter token metadata, Postgres helpers).
-  The same folder is used by our other Long Tail entry; each repo runs on its own.
-- `collector/`: periodic data collection into Postgres.
-- `migrations/`: SQL schema.
+Tests (fair-value consensus, sessions, CEX folding, LP markout signs, verdicts, units):
+
+```bash
+python -m pytest -q tests
+```
+
+## Architecture
+
+```
+collector/ (Python asyncio, one process, append-only Postgres)
+  main.py            task schedule: universe, mints, meta, refs (+fv), cg_derivs, pools, trades, manifest,
+                     quotes (A/B/C), dart, titan, quote_costs, pool_fees, markouts, lp_stats
+  sources/refs.py    Hyperliquid HIP-3, Lighter, Aster, Pacifica, Ostium (Pyth optional: 401 for equities without a key)
+  sources/quotes.py  Jupiter Metis + Ultra, Titan DART + Gateway
+  sources/onchain.py CoinGecko pools/trades parsing, Token-2022 mint state, Orca/Raydium CLMM/Meteora DLMM fee decoders
+  sources/manifest.py Manifest books (public stats API) + book walk
+  fv.py              consensus fair value (pure, unit-tested)
+  lp.py              trade legs, LP P&L, bootstrap CI, verdicts (pure, unit-tested)
+  derive.py          fv, quote_costs, pool_fees, trade_markouts, lp_stats, lp_screen
+web/ (Next.js 15, server components reading Postgres; wallet-standard client)
+  /  /fill  /consistency  /lp  /screen  /receipts  /method   api/tokens  api/ultra/order  api/ultra/execute
+migrations/          SQL schema, applied on collector start
+```
 
 ## What's new since 1 Dec
 
-Everything in this repository was written during the hackathon.
+Everything in this repository was written during the hackathon (first commit 11 Dec). Adapted from our own MIT-licensed public code:
+
+- `web/src/ui`, `web/src/theme`, `web/src/wallet/standard.ts`: the BasisPoint UI kit, theme tokens and Wallet Standard helpers from **BasisPoint Portfolio** (MIT).
+- `common/` (CoinGecko client, rate-limited HTTP, Jupiter metadata, Postgres helpers, task runner) is shared with our Analytics-track entry, *Tokenized Stocks Atlas*. The two projects answer different questions and share no UI.
+
+Public formulas re-implemented: loss-versus-rebalancing for constant-product pools (σ²/8, Milionis, Moallemi, Roughgarden & Zhang 2022), median absolute deviation outlier rejection, percentile bootstrap.
+
+## Limits
+
+- Pool-level LP results aggregate all LPs; an individual CLMM position depends on its range. Meteora DLMM fees are the base fee only (the variable fee is excluded), so fees there are a floor.
+- Trade history starts when collection started (11 Dec 16:00 UTC; CoinGecko's trades endpoint returns the latest 300 trades within 24 h).
+- US market holidays are not modelled in the session split.
+- Titan's OndoRFQ / SunriseRFQ providers need Titan to enable them per key; until then Titan contributes DART quotes.
 
 ## Data attribution
 
-Market data provided by [CoinGecko](https://www.coingecko.com/en/api).
+Market data provided by [CoinGecko](https://www.coingecko.com/en/api). Quotes from Jupiter and Titan; reference prices from Hyperliquid, Lighter, Aster, Pacifica and Ostium; order books from Manifest. Research tool, not investment advice.
