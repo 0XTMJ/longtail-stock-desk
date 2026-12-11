@@ -468,6 +468,7 @@ async def main() -> None:
         every(pool, "quote_costs", 120, lambda: D.task_quote_costs(pool), initial_delay_s=100),
         every(pool, "pool_fees", 3600, lambda: D.task_pool_fees(pool, http), initial_delay_s=150),
         every(pool, "markouts", 300, lambda: D.task_markouts(pool), initial_delay_s=200),
+        every(pool, "lp_stats", 1800, lambda: D.task_lp_stats(pool), initial_delay_s=400),
         every(pool, "cg_derivs", float(os.getenv("CG_DERIVS_INTERVAL_S", "300")), lambda: task_cg_derivs(pool, http, cg), initial_delay_s=30),
     )
 

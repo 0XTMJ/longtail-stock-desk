@@ -214,3 +214,127 @@ async def task_markouts(pool, batch: int = 20000) -> tuple[int, dict]:
             "fv_5m", "fv_1h", "fee_lp", "fee_usd", "edge0_usd", "mo_1m_usd", "mo_5m_usd", "mo_1h_usd"]
     n = await insert_many(pool, "trade_markouts", cols, out, on_conflict="on conflict (trade_id) do nothing")
     return n, {"marked": sum(1 for o in out if o[10] is not None), "not_token_leg": skipped}
+
+
+SIZE_BUCKETS = [(0, 1000, "<$1k"), (1000, 10000, "$1k-10k"), (10000, 1e18, ">=$10k")]
+
+
+async def task_lp_stats(pool) -> tuple[int, dict]:
+    async with pool.connection() as conn:
+        cur = await conn.execute("""
+            select m.pool, m.ts, m.session, m.notional_usd, m.fee_usd, m.edge0_usd, m.mo_1m_usd, m.mo_5m_usd, m.mo_1h_usd, m.fv0
+            from trade_markouts m order by m.pool, m.ts""")
+        trades = await cur.fetchall()
+        meta = {r[0]: r[1:] for r in await (await conn.execute("""
+            select distinct on (p.pool) p.pool, p.mint, u.underlying, u.token_symbol, u.issuer_name, p.dex, p.name,
+                   pf.fee_lp, pf.src
+            from pools p left join universe u on u.mint = p.mint left join pool_fees pf on pf.pool = p.pool
+            order by p.pool, p.ts desc""")).fetchall()}
+        liq = dict(await (await conn.execute("""
+            select pool, avg(reserve_usd) from pools where ts > now() - interval '8 days' group by pool""")).fetchall())
+    by_pool: dict[str, list] = {}
+    for t in trades:
+        by_pool.setdefault(t[0], []).append(t)
+    out = []
+    for p, ts in by_pool.items():
+        marked = [t for t in ts if t[9] is not None and t[8] is not None]
+        m = meta.get(p) or (None,) * 8
+        first, last = ts[0][1], ts[-1][1]
+        hours = max(1.0, (last - first).total_seconds() / 3600)
+        s = lambda xs, i: sum(x[i] for x in xs if x[i] is not None)  # noqa: E731
+        fee_known = m[6] is not None
+        mo1h = [t[8] for t in marked]
+        ci = L.bootstrap_ci(mo1h) if len(mo1h) >= 2 else None
+        sess, size = {}, {}
+        for t in marked:
+            for key, dct in ((t[2], sess), (next(b[2] for b in SIZE_BUCKETS if b[0] <= t[3] < b[1]), size)):
+                a = dct.setdefault(key, {"n": 0, "volume": 0.0, "fee": 0.0, "edge0": 0.0, "mo_5m": 0.0, "mo_1h": 0.0})
+                a["n"] += 1
+                a["volume"] += t[3]
+                a["fee"] += t[4] or 0.0
+                a["edge0"] += t[5] or 0.0
+                a["mo_5m"] += t[7] or 0.0
+                a["mo_1h"] += t[8] or 0.0
+        net = sum(mo1h)
+        fee_usd = s(marked, 4) if fee_known else None
+        al = liq.get(p)
+        out.append([p, m[0], m[1], m[2], m[3], m[4], m[5], len(ts), len(marked), s(ts, 3), m[6], m[7], fee_usd, s(marked, 5),
+                    s(marked, 6), s(marked, 7), net, ci[0] if ci else None, ci[1] if ci else None, al, hours,
+                    L.annualised_bps(fee_usd, al, hours) if fee_usd is not None else None,
+                    L.annualised_bps(net, al, hours) if marked else None,
+                    L.verdict(len(marked), ci), j(sess), j(size), first, last])
+    cols = ["pool", "mint", "underlying", "token_symbol", "issuer", "dex", "name", "n_trades", "n_marked", "volume_usd", "fee_lp",
+            "fee_src", "fee_usd", "edge0_usd", "mo_1m_usd", "mo_5m_usd", "mo_1h_usd", "ci_lo", "ci_hi", "avg_liq", "hours",
+            "fee_apr_bps", "net_apr_bps", "verdict", "by_session", "by_size", "first_ts", "last_ts"]
+    upd = ", ".join(f"{c}=excluded.{c}" for c in cols[1:]) + ", updated_at=now()"
+    n = await insert_many(pool, "lp_stats", cols, out, on_conflict=f"on conflict (pool) do update set {upd}")
+    n2 = await _screen(pool)
+    return n, {"screen": n2}
+
+
+async def _screen(pool) -> int:
+    """Q4: where does LP make sense? One row per active pool with a category and a one-line reason."""
+    async with pool.connection() as conn:
+        cur = await conn.execute("""
+            with lp as (select distinct on (pool) pool, mint, dex, name, reserve_usd, vol_h24 from pools
+                        where ts > now() - interval '26 hours' order by pool, ts desc),
+                 fvq as (select underlying, avg(n_sources) n, avg(band_bps) band,
+                                stddev_samp(r) * sqrt(365 * 24 * 60) sigma
+                         from (select underlying, n_sources, band_bps,
+                                      ln(fv / lag(fv) over (partition by underlying order by ts)) r
+                               from fv where ts > now() - interval '3 days' and confidence = 'high') x
+                         group by underlying),
+                 hedge as (select distinct on (u) u, venue, vol from (
+                             select coalesce(ux.underlying, rp.symbol) u, rp.venue, max(rp.volume_24h) vol
+                             from ref_prices rp left join (select distinct underlying from universe) ux on ux.underlying = rp.symbol
+                             where rp.ts > now() - interval '15 minutes' and rp.source <> 'ostium'
+                               and (rp.mid is not null or rp.bid is not null or rp.source in ('lighter', 'coingecko_deriv'))
+                             group by 1, 2) h order by u, vol desc nulls last),
+                 xo as (select mint, min(size_usd) filter (where provider = 'jupiterz' and cost_bps < amm) crossover
+                        from (select q.mint, q.size_usd, q.provider, q.cost_bps,
+                                     (select min(cost_bps) from quote_costs a where a.mint = q.mint and a.size_usd = q.size_usd
+                                        and a.side = q.side and a.venue = 'jupiter_metis' and a.ts > now() - interval '3 hours') amm
+                              from quote_costs q where q.ts > now() - interval '3 hours' and q.side = 'buy') z group by mint)
+            select lp.pool, lp.mint, u.underlying, u.token_symbol, u.issuer_name, lp.dex, lp.name, lp.reserve_usd, lp.vol_h24,
+                   pf.fee_lp, s.net_apr_bps, s.verdict, fvq.n, fvq.band, fvq.sigma, hedge.venue, hedge.vol, xo.crossover, s.n_marked
+            from lp join universe u on u.mint = lp.mint
+            left join pool_fees pf on pf.pool = lp.pool
+            left join lp_stats s on s.pool = lp.pool
+            left join fvq on fvq.underlying = u.underlying
+            left join hedge on hedge.u = u.underlying
+            left join xo on xo.mint = lp.mint
+            where coalesce(lp.reserve_usd, 0) >= 1000 and lp.dex not in ('pump-fun', 'manifest', 'zerofi', 'raydium-launchlab', 'meteora-dbc')""")
+        rows = await cur.fetchall()
+    out = []
+    for (p, mint, und, sym, iss, dex, name, liq, vol, fee_lp, net_apr, verd, nsrc, band, sigma, hv, hvol, xo, nmk) in rows:
+        turnover = (vol or 0) / liq if liq else None
+        lvr = (sigma ** 2 / 8) * 1e4 if sigma else None            # CPMM LVR, annualised, bps of pool value
+        fee_apr = (vol or 0) * 365 * fee_lp / liq * 1e4 if (fee_lp is not None and liq) else None
+        hurdle = 1000.0                                             # 10% APR hurdle for capacity
+        capacity = max(0.0, (vol or 0) * 365 * fee_lp / (hurdle / 1e4) - liq) if (fee_lp is not None and liq) else None
+        hedgeable = bool(hv and (hvol or 0) >= 1e6)
+        if (vol or 0) < 1000:
+            cat, why = "no_flow", f"${(liq or 0):,.0f} of liquidity but under $1k of 24h volume: fees cannot pay for the risk"
+        elif verd in ("not rewarded",):
+            cat, why = "avoid", f"trade-level markouts: LPs lose after fees ({net_apr:,.0f} bps APR net)" if net_apr is not None else "markouts negative"
+        elif verd == "rewarded":
+            cat = "lp_hedged" if hedgeable else "lp_unhedged"
+            why = f"net {net_apr:,.0f} bps APR after markouts" + (f"; hedge on {hv}" if hedgeable else "; no liquid perp to hedge")
+        elif fee_apr is not None and lvr is not None and fee_apr < lvr:
+            cat, why = "avoid", f"fee APR {fee_apr:,.0f} bps < expected LVR {lvr:,.0f} bps from perp-implied volatility"
+        elif verd == "break-even":
+            cat, why = "lp_hedged" if hedgeable else "avoid", "break-even after markouts (CI spans zero)" + (f"; hedge on {hv}" if hedgeable else "")
+        else:
+            cat, why = "insufficient", f"fewer than {L.MIN_TRADES} marked trades" + (f"; fee APR {fee_apr:,.0f} vs LVR {lvr:,.0f} bps" if fee_apr is not None and lvr is not None else "")
+        if band is not None and band > 50 and cat in ("lp_hedged", "lp_unhedged"):
+            why += f"; FV band wide ({band:.0f} bps)"
+        if xo:
+            why += f"; RFQ wins from ${xo:,.0f}, pool sees the flow below"
+        out.append([p, mint, und, sym, iss, dex, name, liq, vol, turnover, fee_lp, net_apr, verd, nsrc, band, sigma, lvr, hv, hvol, xo,
+                    capacity, cat, why])
+    cols = ["pool", "mint", "underlying", "token_symbol", "issuer", "dex", "name", "liquidity", "vol_h24", "turnover", "fee_lp",
+            "net_apr_bps", "verdict", "fv_sources", "fv_band_bps", "sigma_ann", "lvr_apr_bps", "hedge_venue", "hedge_vol_24h",
+            "rfq_crossover", "capacity_usd", "category", "reason"]
+    async with pool.connection() as conn:
+        await conn.execute("delete from lp_screen")
+    return await insert_many(pool, "lp_screen", cols, out)
