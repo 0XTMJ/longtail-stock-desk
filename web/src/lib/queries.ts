@@ -1,6 +1,24 @@
 import "server-only";
 import { q, q1 } from "./db";
 
+/** Stale-while-revalidate cache for heavy multi-day aggregates: after the first load a page view never waits on them. */
+const cache = new Map<string, { at: number; val: Promise<unknown> }>();
+function swr<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.val as Promise<T>;
+  const fresh = fn();
+  fresh.then(
+    () => cache.set(key, { at: Date.now(), val: fresh }),
+    () => { if (cache.get(key)?.val === fresh) cache.delete(key); },
+  );
+  if (hit) {
+    hit.at = Date.now(); // one refresh at a time; keep serving the old value until it lands
+    return hit.val as Promise<T>;
+  }
+  cache.set(key, { at: Date.now(), val: fresh });
+  return fresh;
+}
+
 export type Token = {
   mint: string;
   underlying: string;
@@ -231,14 +249,14 @@ export async function underlyingsWithFv() {
 
 /** Dispersion: how well-defined is the price, by session and tier. */
 export async function dispersionBySession() {
-  return q<{ tier: string; session: string; names: number; n_med: number; band_med: number | null; high_share: number }>(
+  return swr("dispersionBySession", 600_000, () => q<{ tier: string; session: string; names: number; n_med: number; band_med: number | null; high_share: number }>(
     `select u.tier, f.session, count(distinct f.underlying)::int names,
             percentile_cont(0.5) within group (order by f.n_sources) n_med,
             percentile_cont(0.5) within group (order by f.band_bps) band_med,
             avg((f.confidence = 'high')::int)::float high_share
      from fv f join (select underlying, min(tier) tier from universe group by 1) u on u.underlying = f.underlying
      group by 1, 2 order by 1, 2`,
-  );
+  ));
 }
 
 /** Universe coverage: how many underlyings have any reference price / a high-confidence FV right now. */
@@ -281,7 +299,7 @@ export async function sourceDevSeries(underlying: string, hours = 24) {
 
 /** Per-source deviation from FV across the universe, by session: who leads, who lags. */
 export async function sourceBias() {
-  return q<{ source: string; session: string; n: number; med_abs: number | null; med: number | null; rejected: number }>(
+  return swr("sourceBias", 600_000, () => q<{ source: string; session: string; n: number; med_abs: number | null; med: number | null; rejected: number }>(
     `select s->>'source' source, f.session, count(*)::int n,
             percentile_cont(0.5) within group (order by abs((s->>'dev_bps')::float)) med_abs,
             percentile_cont(0.5) within group (order by (s->>'dev_bps')::float) med,
@@ -289,7 +307,7 @@ export async function sourceBias() {
      from fv f, jsonb_array_elements(f.sources) s
      where f.ts > now() - interval '7 days' and f.confidence = 'high' and (s->>'dev_bps') is not null
      group by 1, 2 having count(*) > 50 order by 1, 2`,
-  );
+  ));
 }
 
 /** Weekend scoreboard: which source's last pre-open price best predicted the Monday open. */
@@ -404,7 +422,7 @@ export async function routerShare() {
 /** Titan Gateway vs Jupiter, paired: Titan's best provider per request against the nearest Ultra and Metis quote
  *  for the same token, side and size within 3 minutes. Costs vs the consensus FV; diff < 0 means Titan was cheaper. */
 export async function titanH2H(days = 3) {
-  return q<{
+  return swr(`titanH2H:${days}`, 300_000, () => q<{
     size_usd: number; side: string; n: number; titan_routed: number; ultra_routed: number; metis_routed: number;
     n_u: number; diff_ultra: number | null; beats_ultra: number | null;
     n_m: number; diff_metis: number | null; beats_metis: number | null; tokens: number;
@@ -432,5 +450,5 @@ export async function titanH2H(days = 3) {
        avg((cost_bps < mc)::int) filter (where cost_bps is not null and mc is not null)::float beats_metis
      from p group by 1, 2 order by 2, 1`,
     [days],
-  );
+  ));
 }
