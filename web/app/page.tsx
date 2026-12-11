@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CoinGeckoAttribution } from "@/components/attribution";
 import { Cost, PageHeader, Pill, Stat, Tile } from "@/components/ui";
 import { ago } from "@/lib/fmt";
-import { dataCounts, fillMap, freshness, universeCounts } from "@/lib/queries";
+import { dataCounts, fillMap, freshness, routerShare, universeCounts } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,24 @@ const routeName = (r: string | null) => {
 };
 
 export default async function Overview() {
-  const [uc, dc, fresh, map] = await Promise.all([universeCounts(), dataCounts(), freshness(), fillMap(25000)]);
+  const [uc, dc, fresh, map, share] = await Promise.all([universeCounts(), dataCounts(), freshness(), fillMap(25000), routerShare()]);
+  const med = (xs: number[]) => {
+    const s = [...xs].sort((a, b) => a - b);
+    return s.length ? s[Math.floor(s.length / 2)]! : null;
+  };
+  const issuers = [...new Set(map.filter((r) => r.quoted).map((r) => r.issuer_name))]
+    .map((iss) => {
+      const rs = map.filter((r) => r.quoted && r.issuer_name === iss);
+      return {
+        iss, n: rs.length, routed: rs.filter((r) => r.any_route).length,
+        buy: med(rs.map((r) => r.best_buy).filter((v): v is number => v != null)),
+        sell: med(rs.map((r) => r.best_sell).filter((v): v is number => v != null)),
+        rfqOnly: rs.filter((r) => r.rfq_buy != null && r.amm_buy == null).length,
+        tail: rs.filter((r) => r.tier === "C").length,
+      };
+    })
+    .filter((x) => x.n >= 3)
+    .sort((a, b) => b.n - a.n);
   const quoted = map.filter((r) => r.quoted);
   const fillable = quoted.filter((r) => r.any_route);
   const rfqOnly = quoted.filter((r) => r.rfq_buy != null && r.amm_buy == null);
@@ -51,6 +68,37 @@ export default async function Overview() {
         <Tile title="RFQ beats the AMM">
           <div className="num text-3xl font-semibold">{rfqBeats.length}</div>
           <p className="mt-1 text-xs text-muted-foreground">tokens where both quote a $25k buy and the RFQ is cheaper all-in.</p>
+        </Tile>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Tile title="By issuer · $25k · median best all-in cost vs FV (bps)">
+          <table className="btst-table">
+            <thead><tr><th>Issuer</th><th>Tokens quoted</th><th>With a route</th><th>RFQ-only</th><th>Buy</th><th>Sell</th></tr></thead>
+            <tbody>
+              {issuers.map((x) => (
+                <tr key={x.iss}>
+                  <td>{x.iss}</td><td>{x.n}{x.tail ? <span className="text-faint"> ({x.tail} tail)</span> : null}</td>
+                  <td>{Math.round((x.routed / x.n) * 100)}%</td><td>{x.rfqOnly}</td><td><Cost v={x.buy} /></td><td><Cost v={x.sell} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-[11px] text-faint">Latest quote per token and route (13 h window). Tail = tier C. Median over tokens with a high-confidence FV.</p>
+        </Tile>
+        <Tile title="Who wins Jupiter Ultra's routing · last 24 h">
+          <table className="btst-table">
+            <thead><tr><th>Side</th><th>Size</th><th>Quotes</th><th>JupiterZ RFQ</th><th>Metis (AMM)</th><th>Other</th></tr></thead>
+            <tbody>
+              {share.map((r) => (
+                <tr key={`${r.side}${r.size_usd}`}>
+                  <td>{r.side}</td><td>${r.size_usd.toLocaleString()}</td><td>{r.n}</td>
+                  <td>{Math.round(r.rfq * 100)}%</td><td>{Math.round(r.metis * 100)}%</td><td>{Math.round(r.other * 100)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-[11px] text-faint">Share of routable Ultra quotes, all tiers. &ldquo;Other&rdquo; = other routers Ultra uses (e.g. OKX, DFlow).</p>
         </Tile>
       </div>
 

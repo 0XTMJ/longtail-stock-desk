@@ -275,7 +275,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
             </table>
           </div>
         ) : <Empty>CoinGecko lists no centralised spot venue with volume for {t.underlying} tokens.</Empty>}
-        <Sources>Estimate = last price vs FV + half the quoted spread + 100 bps × size ÷ ±2% depth (linear book). Withdrawing to Solana adds the venue&apos;s fee and time.</Sources>
+        <Sources>CoinGecko ticker snapshots are a few minutes old, so &ldquo;last vs FV&rdquo; includes some staleness. Estimate = last price vs FV + half the quoted spread + 100 bps × size ÷ ±2% depth (linear book). Withdrawing to Solana adds the venue&apos;s fee and time.</Sources>
         <CoinGeckoAttribution what="Venues, spreads and depth" className="mt-1" />
       </Tile>
 
@@ -309,7 +309,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
                     <td>{compactUsd(p.reserve_usd)}</td>
                     <td>{compactUsd(p.vol_h24)}</td>
                     <td>{p.reserve_usd ? `${((p.vol_h24 ?? 0) / p.reserve_usd).toFixed(2)}×` : "–"}</td>
-                    <td>{p.fee_pct != null ? `${p.fee_pct}%` : "–"}</td>
+                    <td>{p.fee_pct != null ? `${+p.fee_pct.toFixed(3)}%` : "–"}</td>
                   </tr>
                 ))}
               </tbody>

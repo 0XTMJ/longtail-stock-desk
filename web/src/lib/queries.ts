@@ -137,8 +137,9 @@ export async function manifestMarkets(mint: string) {
 
 export async function poolsFor(mint: string) {
   return q<{ pool: string; dex: string; name: string; reserve_usd: number | null; vol_h24: number | null; tx_h24: number | null; fee_pct: number | null; ts: string }>(
-    `select distinct on (pool) pool, dex, name, reserve_usd, vol_h24, tx_h24, fee_pct, ts from pools
-     where mint = $1 and ts > now() - interval '2 days' order by pool, ts desc`,
+    `select distinct on (p.pool) p.pool, p.dex, p.name, p.reserve_usd, p.vol_h24, p.tx_h24,
+            coalesce(pf.fee_total * 100, p.fee_pct) fee_pct, p.ts from pools p left join pool_fees pf on pf.pool = p.pool
+     where p.mint = $1 and p.ts > now() - interval '2 days' order by p.pool, p.ts desc`,
     [mint],
   );
 }
@@ -386,5 +387,16 @@ export async function cexVenues(rwaId: string) {
        and ts > now() - interval '26 hours' and last_usd is not null
      order by exchange, base, target, ts desc`,
     [rwaId],
+  );
+}
+
+/** Share of Jupiter Ultra quotes won by each router, by size (last 24 h). */
+export async function routerShare() {
+  return q<{ size_usd: number; side: string; n: number; rfq: number; metis: number; other: number }>(
+    `select size_usd, side, count(*)::int n,
+            avg((provider = 'jupiterz')::int)::float rfq, avg((provider = 'metis')::int)::float metis,
+            avg((provider not in ('jupiterz', 'metis'))::int)::float other
+     from quote_costs where venue = 'jupiter_ultra' and ok and ts > now() - interval '24 hours'
+     group by 1, 2 order by 2, 1`,
   );
 }
