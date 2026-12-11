@@ -130,3 +130,87 @@ async def task_quote_costs(pool, batch: int = 20000) -> tuple[int, dict]:
             "cost_ex_fee_bps", "session", "ok", "error"]
     n = await insert_many(pool, "quote_costs", cols, out, on_conflict="on conflict (quote_id) do nothing")
     return n, {"priced": sum(1 for o in out if o[19] is not None)}
+
+
+# ------------------------------------------------------------------------------------------------ LP
+from collector import lp as L  # noqa: E402
+from collector.sources import onchain as OC  # noqa: E402
+
+# Published defaults for constant-product AMMs whose fee is fixed by the program (labelled as such).
+DEFAULT_FEES = {"raydium": (0.0025, 0.0022, "raydium amm v4 published fee"),
+                "pumpswap": (0.0025, 0.0020, "pumpswap published fee")}
+
+
+async def task_pool_fees(pool, http) -> tuple[int, dict]:
+    async with pool.connection() as conn:
+        rows = await (await conn.execute("""
+            select distinct on (pool) pool, dex from pools where ts > now() - interval '26 hours'
+              and coalesce(vol_h24, 0) > 0 order by pool, ts desc""")).fetchall()
+    pools = [r[0] for r in rows]
+    dex = dict(rows)
+    fees = await OC.pool_fees_onchain(http, pools)
+    out = []
+    for p in pools:
+        f = fees.get(p)
+        if f:
+            out.append([p, dex[p], f["total"], f["lp"], f["src"]])
+        elif dex[p] in DEFAULT_FEES:
+            t, l, src = DEFAULT_FEES[dex[p]]
+            out.append([p, dex[p], t, l, src])
+    n = await insert_many(pool, "pool_fees", ["pool", "dex", "fee_total", "fee_lp", "src"], out,
+                          on_conflict="on conflict (pool) do update set fee_total=excluded.fee_total, fee_lp=excluded.fee_lp, "
+                                      "src=excluded.src, dex=excluded.dex, updated_at=now()")
+    return n, {"pools": len(pools), "onchain": len(fees)}
+
+
+async def task_markouts(pool, batch: int = 20000) -> tuple[int, dict]:
+    """Mark every trade older than 65 minutes (so FV(t+1h) exists) against FV at t, t+1m, t+5m, t+1h."""
+    async with pool.connection() as conn:
+        cur = await conn.execute("""
+            with pm as (
+              select distinct on (p.pool) p.pool,
+                     case when ub.mint is not null then p.base_mint else p.mint end as mint
+              from pools p left join universe ub on ub.mint = p.base_mint
+              order by p.pool, p.ts desc)
+            select t.trade_id, t.pool, pm.mint, u.underlying, t.ts, t.from_mint, t.to_mint, t.from_amount, t.to_amount,
+                   t.from_usd_px, t.to_usd_px, mi.effective_mult, pf.fee_total, pf.fee_lp,
+                   f0.fv fv0, f1.fv fv1, f5.fv fv5, f60.fv fv60, f0.session
+            from pool_trades t
+            join pm on pm.pool = t.pool
+            join universe u on u.mint = pm.mint
+            left join mint_info mi on mi.mint = pm.mint
+            left join pool_fees pf on pf.pool = t.pool
+            left join lateral (select fv, session from fv where fv.underlying = u.underlying and fv.confidence = 'high'
+                               and fv.ts <= t.ts and fv.ts > t.ts - interval '3 minutes' order by fv.ts desc limit 1) f0 on true
+            left join lateral (select fv from fv where fv.underlying = u.underlying and fv.confidence = 'high'
+                               and fv.ts <= t.ts + interval '1 minute' and fv.ts > t.ts - interval '2 minutes' order by fv.ts desc limit 1) f1 on true
+            left join lateral (select fv from fv where fv.underlying = u.underlying and fv.confidence = 'high'
+                               and fv.ts <= t.ts + interval '5 minutes' and fv.ts > t.ts + interval '2 minutes' order by fv.ts desc limit 1) f5 on true
+            left join lateral (select fv from fv where fv.underlying = u.underlying and fv.confidence = 'high'
+                               and fv.ts <= t.ts + interval '60 minutes' and fv.ts > t.ts + interval '55 minutes' order by fv.ts desc limit 1) f60 on true
+            where t.ts < now() - interval '65 minutes' and not coalesce(t.anomalous, false)
+              and not exists (select 1 from trade_markouts m where m.trade_id = t.trade_id)
+            order by t.ts limit %s""", (batch,))
+        names = [d.name for d in cur.description]
+        rows = [dict(zip(names, r)) for r in await cur.fetchall()]
+    out, skipped = [], 0
+    for r in rows:
+        leg = L.trade_leg(L.Trade(r["trade_id"], r["pool"], r["mint"], r["from_mint"], r["to_mint"], r["from_amount"] or 0,
+                                  r["to_amount"] or 0, r["from_usd_px"], r["to_usd_px"]), r["effective_mult"] or 0)
+        if leg is None:
+            skipped += 1
+            leg = (0, 0.0, 0.0, 0.0)
+        d, qty, usd, px = leg
+        fv0 = r["fv0"]
+        ok = d != 0 and fv0 and unit_ratio(px, fv0) == 1.0
+        if not ok:
+            fv0 = None
+        fvs = [r["fv1"], r["fv5"], r["fv60"]] if ok else [None, None, None]
+        pn = [L.lp_pnl(d, qty, px, x, usd, r["fee_total"], r["fee_lp"]) if ok else None for x in [fv0] + fvs]
+        fee_usd = usd * r["fee_lp"] if (ok and r["fee_lp"] is not None) else None
+        out.append([r["trade_id"], r["pool"], r["mint"], r["underlying"], r["ts"], r["session"] or F.session(r["ts"]), d, qty, usd,
+                    px, fv0, *fvs, r["fee_lp"], fee_usd, *pn])
+    cols = ["trade_id", "pool", "mint", "underlying", "ts", "session", "dir", "qty_ui", "notional_usd", "px_ui", "fv0", "fv_1m",
+            "fv_5m", "fv_1h", "fee_lp", "fee_usd", "edge0_usd", "mo_1m_usd", "mo_5m_usd", "mo_1h_usd"]
+    n = await insert_many(pool, "trade_markouts", cols, out, on_conflict="on conflict (trade_id) do nothing")
+    return n, {"marked": sum(1 for o in out if o[10] is not None), "not_token_leg": skipped}

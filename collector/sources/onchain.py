@@ -138,3 +138,98 @@ async def mint_infos(http: Http, mints: list[str]) -> list[dict]:
             if r:
                 out.append(r)
     return out
+
+
+# ---------------------------------------------------------------------------------------- pool fees onchain
+# Public account layouts (Anchor, 8-byte discriminator). Fee rates are returned as a fraction of notional:
+# total = what the trader pays, lp = the share that goes to liquidity providers.
+import base64 as _b64
+import struct as _st
+
+ORCA_WHIRLPOOL = "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc"
+RAYDIUM_CLMM = "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK"
+METEORA_DLMM = "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo"
+
+
+def _acct_bytes(acct: dict | None) -> bytes | None:
+    if not acct:
+        return None
+    data = acct.get("data")
+    if isinstance(data, list) and data and data[1] == "base64":
+        return _b64.b64decode(data[0])
+    return None
+
+
+def decode_orca(b: bytes) -> dict:
+    fee_rate, protocol_fee_rate = _st.unpack_from("<HH", b, 45)   # fee in 1e-6, protocol share in 1e-4 of the fee
+    total = fee_rate / 1e6
+    return {"total": total, "lp": total * (1 - protocol_fee_rate / 1e4), "src": "orca whirlpool fee_rate"}
+
+
+def decode_raydium_clmm_config(b: bytes) -> dict:
+    protocol, trade = _st.unpack_from("<II", b, 43)
+    fund = _st.unpack_from("<I", b, 53)[0]
+    total = trade / 1e6
+    return {"total": total, "lp": total * (1 - (protocol + fund) / 1e6), "src": "raydium clmm amm_config trade_fee_rate"}
+
+
+def decode_meteora_dlmm(b: bytes) -> dict:
+    base_factor = _st.unpack_from("<H", b, 8)[0]
+    protocol_share = _st.unpack_from("<H", b, 8 + 24)[0]
+    power = b[8 + 26]
+    bin_step = _st.unpack_from("<H", b, 80)[0]
+    total = base_factor * bin_step * 10 * (10 ** power) / 1e9       # base fee only; the variable fee adds to it
+    return {"total": total, "lp": total * (1 - protocol_share / 1e4), "src": "meteora dlmm base fee (variable fee excluded)",
+            "bin_step": bin_step}
+
+
+async def _multi(http: Http, keys: list[str]) -> list[dict | None]:
+    out: list[dict | None] = []
+    for i in range(0, len(keys), 100):
+        d = await http.post_json(rpc_url(), {"jsonrpc": "2.0", "id": 1, "method": "getMultipleAccounts",
+                                             "params": [keys[i:i + 100], {"encoding": "base64"}]}, limiter="rpc")
+        out += (d.get("result") or {}).get("value") or [None] * len(keys[i:i + 100])
+    return out
+
+
+async def pool_fees_onchain(http: Http, pools: list[str]) -> dict[str, dict]:
+    """Read fee config for Orca Whirlpool, Raydium CLMM and Meteora DLMM pools straight from their accounts."""
+    accts = await _multi(http, pools)
+    out: dict[str, dict] = {}
+    clmm_cfg: dict[str, list[str]] = {}
+    for p, a in zip(pools, accts):
+        b = _acct_bytes(a)
+        if b is None:
+            continue
+        owner = a.get("owner")
+        try:
+            if owner == ORCA_WHIRLPOOL and len(b) >= 49:
+                out[p] = decode_orca(b)
+            elif owner == METEORA_DLMM and len(b) >= 82:
+                out[p] = decode_meteora_dlmm(b)
+        except _st.error:
+            continue
+        if owner == RAYDIUM_CLMM and len(b) >= 41:
+            cfg = _b58encode(b[9:41])
+            clmm_cfg.setdefault(cfg, []).append(p)
+    if clmm_cfg:
+        cfgs = list(clmm_cfg)
+        for cfg, a in zip(cfgs, await _multi(http, cfgs)):
+            b = _acct_bytes(a)
+            if b is not None and len(b) >= 57:
+                fee = decode_raydium_clmm_config(b)
+                for p in clmm_cfg[cfg]:
+                    out[p] = fee
+    return out
+
+
+_B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+
+def _b58encode(b: bytes) -> str:
+    n = int.from_bytes(b, "big")
+    s = ""
+    while n:
+        n, r = divmod(n, 58)
+        s = _B58[r] + s
+    return "1" * (len(b) - len(b.lstrip(b"\0"))) + s
