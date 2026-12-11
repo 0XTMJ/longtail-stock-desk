@@ -87,7 +87,7 @@ export default async function LpPage({ searchParams }: { searchParams: Promise<{
   let acc = { fee: 0, edge0: 0, mo_5m: 0, mo_1h: 0 };
   const chart = cum.map((r) => {
     acc = { fee: acc.fee + r.fee, edge0: acc.edge0 + r.edge0, mo_5m: acc.mo_5m + r.mo_5m, mo_1h: acc.mo_1h + r.mo_1h };
-    return { x: r.ts, fees: acc.fee, "marked 1h (net)": acc.mo_1h, "adverse selection": acc.mo_1h - acc.fee };
+    return { x: new Date(r.ts).toISOString(), fees: acc.fee, "marked 1h (net)": acc.mo_1h, "adverse selection": acc.mo_1h - acc.fee };
   });
   return (
     <div className="space-y-6">

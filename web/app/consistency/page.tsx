@@ -40,7 +40,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
   const sources = [...(fv?.sources ?? [])].sort((a, b) => Number(b.kept) - Number(a.kept) || (a.dev_bps ?? 0) - (b.dev_bps ?? 0));
   const chartData = series
     .filter((_, i) => i % Math.max(1, Math.floor(series.length / 400)) === 0)
-    .map((r) => ({ x: r.ts, fv: r.fv, band: r.band_bps, n: r.n_sources }));
+    .map((r) => ({ x: new Date(r.ts).toISOString(), fv: r.fv, band: r.band_bps, n: r.n_sources }));
   const sessRows = SESS.map((s) => {
     const xs = series.filter((r) => r.session === s);
     const bands = xs.map((r) => r.band_bps).filter((b): b is number => b != null).sort((a, b) => a - b);
@@ -98,7 +98,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
                 to this RWA by rwa_id. Weight = log10 of 24h notional volume. ref:jupiter_stock is the stock price Jupiter attaches to every issuer&apos;s
                 token: shown for comparison, never used (it is one shared feed and lags the perps).
               </Sources>
-              <CoinGeckoAttribution what="CEX perp prices (cex:*)" className="mt-1" />
+              <CoinGeckoAttribution what="CEX perps (cex_perps: every exchange listing the RWA, folded into one volume-weighted source at CoinGecko's 5-minute snapshots)" className="mt-1" />
             </>
           ) : <Empty>No reference source lists {u}. Its tokens can only be valued against the issuer or the token&apos;s own trades.</Empty>}
         </Tile>
