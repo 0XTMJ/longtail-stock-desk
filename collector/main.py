@@ -72,7 +72,7 @@ async def task_universe(pool, http: Http, cg: CoinGecko) -> tuple[int, dict]:
     B = next M, C = the rest (the long tail). Upserts as it goes so a slow keyless run is still useful."""
     markets = await cg.rwas_markets_all()
     by_vol = sorted(markets, key=lambda m: -((m.get("tokenized_market_data") or {}).get("total_volume") or 0))
-    fresh_h = float(os.getenv("UNIVERSE_FRESH_H", "20"))
+    fresh_h = float(os.getenv("UNIVERSE_FRESH_H", "72"))
     async with pool.connection() as conn:
         seen = dict(await (await conn.execute(
             "select rwa_id, has_solana from rwa_seen where checked_at > now() - %s * interval '1 hour'", (fresh_h,))).fetchall())
@@ -306,9 +306,9 @@ async def task_cg_derivs(pool, http: Http, cg: CoinGecko) -> tuple[int, dict]:
         return 0, {"skipped": "needs CoinGecko Pro/Analyst key"}
     global _derivs_full_at
     ts = R.now()
-    full = time.time() - _derivs_full_at > float(os.getenv("CG_DERIVS_FULL_EVERY_S", "3600"))
+    full = time.time() - _derivs_full_at > float(os.getenv("CG_DERIVS_FULL_EVERY_S", "21600"))
     # pages are roughly volume-sorted: the top pages every run, every page (~125) once an hour for long-tail coverage
-    tickers = await cg.derivatives(max_pages=200 if full else int(os.getenv("CG_DERIVS_PAGES", "15")))
+    tickers = await cg.derivatives(max_pages=200 if full else int(os.getenv("CG_DERIVS_PAGES", "10")))
     if full:
         _derivs_full_at = time.time()
     async with pool.connection() as conn:
@@ -349,7 +349,7 @@ async def task_cex_tickers(pool, cg: CoinGecko) -> tuple[int, dict]:
     async with pool.connection() as conn:
         rwas = await (await conn.execute("select rwa_id, min(tier) from universe group by 1 order by 2, 1")).fetchall()
     now = time.time()
-    due = [r for r in rwas if now - _cex_done.get(r[0], 0) > (3600 if r[1] in ("A", "B") else 86400) - 60]
+    due = [r for r in rwas if now - _cex_done.get(r[0], 0) > (3 * 3600 if r[1] in ("A", "B") else 72 * 3600) - 60]
     cols = ["rwa_id", "exchange", "exchange_id", "base", "target", "coin_id", "is_dex", "last_usd", "spread_pct", "depth_up_usd",
             "depth_down_usd", "volume_usd", "last_traded_at", "is_stale", "is_anomaly", "trade_url"]
     n, deadline = 0, time.monotonic() + 25 * 60
@@ -387,7 +387,7 @@ async def task_mints(pool, http: Http) -> int:
                              on_conflict=f"on conflict (mint) do update set {upd}")
 
 
-POOL_EVERY = {"A": 3600, "B": 4 * 3600, "C": 24 * 3600}
+POOL_EVERY = {"A": 3600, "B": 4 * 3600, "C": 72 * 3600}
 
 
 async def task_pools(pool, cg: CoinGecko) -> tuple[int, dict]:
@@ -431,7 +431,7 @@ async def task_trades(pool, cg: CoinGecko) -> tuple[int, dict]:
     active = sorted([(p, v or 0) for p, v, tx in act if (v or 0) >= float(os.getenv("TRADES_MIN_VOL", "500")) or (tx or 0) >= 30],
                     key=lambda x: -x[1])
     now = time.time()
-    due = [p for p, _ in active if _trade_due.get(p, 0) <= now][:int(os.getenv("TRADES_PER_TICK", "12"))]
+    due = [p for p, _ in active if _trade_due.get(p, 0) <= now][:int(os.getenv("TRADES_PER_TICK", "3"))]
     n = full = 0
     for p in due:
         try:
@@ -539,7 +539,7 @@ async def main() -> None:
         every(pool, "pool_fees", 3600, lambda: D.task_pool_fees(pool, http), initial_delay_s=150),
         every(pool, "markouts", 300, lambda: D.task_markouts(pool), initial_delay_s=200),
         every(pool, "lp_stats", 1800, lambda: D.task_lp_stats(pool), initial_delay_s=400),
-        every(pool, "cg_derivs", float(os.getenv("CG_DERIVS_INTERVAL_S", "300")), lambda: task_cg_derivs(pool, http, cg), initial_delay_s=30),
+        every(pool, "cg_derivs", float(os.getenv("CG_DERIVS_INTERVAL_S", "600")), lambda: task_cg_derivs(pool, http, cg), initial_delay_s=30),
     )
 
 
