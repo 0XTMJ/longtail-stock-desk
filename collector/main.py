@@ -14,6 +14,8 @@ Tasks (all append-only into Postgres):
   dart       10 min    Titan DART quotes for supported stock pairs
   titan      10 min    Titan Gateway quotes (only when TITAN_API_KEY is set; RFQ providers need enabling by Titan)
   cg_derivs  10 min    CoinGecko derivatives tickers linked to RWAs (only with a CoinGecko Pro key)
+  fv         60 s      consensus fair value per underlying per minute (collector/fv.py)
+  quote_costs 2 min    every quote priced against FV
 
 Run: python -m collector.main          (needs DATABASE_URL)
      python -m collector.main --dry-run (no DB: hits each source once and prints counts)
@@ -33,6 +35,7 @@ from common.db import insert_many, j, migrate, open_pool
 from common.http import Http
 from common.jupiter_meta import token_meta
 from common.runner import every
+from collector import derive as D
 from collector.sources import manifest as MF
 from collector.sources import onchain as OC
 from collector.sources import quotes as Q
@@ -429,6 +432,8 @@ async def main() -> None:
               lambda: task_quotes(pool, http, ("C",), [1000.0, 25000.0], "jupC"), initial_delay_s=900),
         every(pool, "dart", float(os.getenv("QUOTE_INTERVAL_S", "600")), lambda: task_dart(pool, http), initial_delay_s=90),
         every(pool, "titan", float(os.getenv("QUOTE_INTERVAL_S", "600")), lambda: task_titan(pool, http), initial_delay_s=120),
+        every(pool, "fv", 60, lambda: D.task_fv(pool), initial_delay_s=45),
+        every(pool, "quote_costs", 120, lambda: D.task_quote_costs(pool), initial_delay_s=100),
         every(pool, "cg_derivs", 600, lambda: task_cg_derivs(pool, http, cg), initial_delay_s=30),
     )
 
