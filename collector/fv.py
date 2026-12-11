@@ -192,23 +192,33 @@ def sources_from_refs(rows: list[dict], ts: dt.datetime) -> list[SourcePx]:
             px = r.get("mid")
             key = "ostium"
         elif src == "coingecko_deriv":
+            # CoinGecko derivatives tickers are 5-minute snapshots: only a print traded within this minute counts.
             lt = extra.get("last_traded_at")
-            if isinstance(lt, (int, float)) and not _fresh(dt.datetime.fromtimestamp(lt, dt.timezone.utc), ts):
+            if not isinstance(lt, (int, float)) or not (-90 <= lt - ts.timestamp() < 60):
                 continue
             px = r.get("last")
-            key = f"cex:{(r.get('venue') or '').lower()}"
+            key = "cex_perps"
         elif src == "pyth":
             px = r.get("mid")
             key = "pyth"
         else:
             continue
         if px and px > 0:
-            by_src.setdefault(key, []).append((px, r.get("volume_24h") or 0, {"market": r.get("market")}))
+            by_src.setdefault(key, []).append((px, r.get("volume_24h") or 0, {"market": r.get("market"), "venue": r.get("venue")}))
     out = []
     for key, vals in by_src.items():
-        px = _median([v[0] for v in vals])
         vol = sum(v[1] for v in vals)
-        kind = "cex_perp" if key.startswith("cex:") else ("oracle" if key in ("pyth", "ostium") else "perp")
+        if key == "cex_perps":
+            # every CEX perp listing the RWA (CoinGecko derivatives) folded into one source: they share index
+            # providers and arbitrage desks, so they are not independent of each other. Volume-weighted median.
+            px = _wmedian([(v[0], max(v[1], 1.0)) for v in vals])
+            venues = sorted(vals, key=lambda v: -v[1])
+            out.append(SourcePx("cex_perps", px, _w(vol), "cex_perp",
+                                {"exchanges": len(vals), "vol_24h": vol,
+                                 "top": [{"venue": v[2]["venue"], "price": v[0], "vol": v[1]} for v in venues[:8]]}))
+            continue
+        px = _median([v[0] for v in vals])
+        kind = "oracle" if key in ("pyth", "ostium") else "perp"
         out.append(SourcePx(key, px, _w(vol), kind, {"markets": [v[2]["market"] for v in vals], "vol_24h": vol}))
     return out
 

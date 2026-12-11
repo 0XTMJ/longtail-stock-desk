@@ -93,14 +93,18 @@ def test_aliases():
     assert "BRKB" in venue_symbols("BRK.B")
 
 
-def test_cex_perps_one_source_per_exchange_and_stale_dropped():
+def test_cex_perps_fold_into_one_source_and_must_trade_in_the_minute():
     ts = dt.datetime(2026, 12, 11, 16, 0, tzinfo=UTC)
     now_s = int(ts.timestamp())
     rows = [
         {"source": "coingecko_deriv", "venue": "Binance (Futures)", "market": "NVDAUSDT", "last": 126.8, "volume_24h": 1.6e9,
-         "extra": {"last_traded_at": now_s - 5}},
-        {"source": "coingecko_deriv", "venue": "XT.COM (Derivatives)", "market": "NVDA_USDT", "last": 126.9, "volume_24h": 4e8,
-         "extra": {"last_traded_at": now_s - 7200}},
+         "extra": {"last_traded_at": now_s + 20}},
+        {"source": "coingecko_deriv", "venue": "Bybit (Futures)", "market": "NVDAUSDT", "last": 126.9, "volume_24h": 4e8,
+         "extra": {"last_traded_at": now_s - 30}},
+        {"source": "coingecko_deriv", "venue": "XT.COM (Derivatives)", "market": "NVDA_USDT", "last": 125.0, "volume_24h": 4e8,
+         "extra": {"last_traded_at": now_s - 300}},   # a 5-minute-old snapshot: not this minute
     ]
     srcs = sources_from_refs(rows, ts)
-    assert [s.source for s in srcs] == ["cex:binance (futures)"] and srcs[0].kind == "cex_perp"
+    assert len(srcs) == 1 and srcs[0].source == "cex_perps" and srcs[0].kind == "cex_perp"
+    assert srcs[0].price == pytest.approx(126.8)       # volume-weighted median: Binance dominates
+    assert srcs[0].detail["exchanges"] == 2

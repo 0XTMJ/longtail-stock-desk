@@ -20,64 +20,85 @@ async def _underlyings(pool) -> list[str]:
         return [r[0] for r in await (await conn.execute("select distinct underlying from universe where underlying is not null")).fetchall()]
 
 
+async def _sym_map(pool) -> dict[str, list[str]]:
+    sym2u: dict[str, list[str]] = {}
+    for u in await _underlyings(pool):
+        for s in F.venue_symbols(u):
+            sym2u.setdefault(s, []).append(u)
+    return sym2u
+
+
 async def task_fv(pool, max_minutes: int = 240, include_current: bool = False) -> tuple[int, dict]:
     """Compute FV for every minute of ref_prices not yet in fv (oldest first, capped per run). The refs task calls
     this with include_current=True right after its poll is stored, so the FV of the current minute is ready within
     seconds; the standalone task only ever touches completed minutes."""
-    unders = await _underlyings(pool)
-    sym2u: dict[str, list[str]] = {}
-    for u in unders:
-        for s in F.venue_symbols(u):
-            sym2u.setdefault(s, []).append(u)
+    sym2u = await _sym_map(pool)
     async with pool.connection() as conn:
         last = (await (await conn.execute("select max(ts) from fv")).fetchone())[0]
         mins = [r[0] for r in await (await conn.execute("""
             select distinct date_trunc('minute', ts) m from ref_prices
-            where ts > coalesce(%s, now() - interval '30 days') + interval '59 seconds'
+            where ts > coalesce(%s, now() - interval '30 days') + interval '59 seconds' and source <> 'coingecko_deriv'
               and (%s or ts < date_trunc('minute', now()))
             order by m limit %s""", (last, include_current, max_minutes))).fetchall()]
     n = 0
-    cols = ["ts", "underlying", "fv", "band_bps", "n_sources", "confidence", "session", "sources"]
     for m in mins:
-        async with pool.connection() as conn:
-            # CEX perps are polled every few minutes: carry the latest print forward for up to 6 minutes
-            # (its own last_traded_at staleness check still applies in fv.sources_from_refs).
-            cur = await conn.execute("""select source, venue, market, symbol, bid, ask, mid, mark, oracle, index_px, last,
-                                               volume_24h, extra, ts from ref_prices
-                                        where symbol = any(%s) and ts < %s + interval '1 minute'
-                                          and (ts >= %s or (source = 'coingecko_deriv' and ts > %s - interval '6 minutes'))""",
-                                     (list(sym2u), m, m, m))
-            names = [d.name for d in cur.description]
-            latest: dict[tuple, dict] = {}
-            for r in await cur.fetchall():
-                d = dict(zip(names, r))
-                k = (d["source"], d["venue"], d["market"])
-                if k not in latest or d["ts"] > latest[k]["ts"]:
-                    latest[k] = d
-            refs = list(latest.values())
-            cur = await conn.execute("""select distinct on (t.mint) u.underlying, t.stock_price, t.stock_source
-                                        from token_meta t join universe u on u.mint = t.mint
-                                        where t.ts <= %s + interval '1 minute' and t.ts > %s - interval '10 minutes'
-                                          and t.stock_price is not null
-                                        order by t.mint, t.ts desc""", (m, m))
-            metas = [dict(zip(("underlying", "stock_price", "stock_source"), r)) for r in await cur.fetchall()]
-        by_u: dict[str, list[dict]] = {}
-        for r in refs:
-            for u in sym2u.get(r["symbol"], []):
-                by_u.setdefault(u, []).append(r)
-        meta_u: dict[str, list[dict]] = {}
-        for x in metas:
-            meta_u.setdefault(x["underlying"], []).append(x)
-        sess = F.session(m)
-        rows = []
-        for u in set(by_u) | set(meta_u):
-            srcs = F.sources_from_refs(by_u.get(u, []), m) + F.issuer_sources(meta_u.get(u, []), m)
-            res = F.consensus(srcs)
-            if res.fv is None and not res.sources:
-                continue
-            rows.append([m, u, res.fv, res.band_bps, res.n_sources, res.confidence, sess, j(res.sources)])
-        n += await insert_many(pool, "fv", cols, rows, on_conflict="on conflict (underlying, ts) do nothing")
+        n += await _fv_minute(pool, m, sym2u, upsert=False)
     return n, {"minutes": len(mins), "from": str(mins[0]) if mins else None}
+
+
+async def recompute_fv(pool, minutes: list) -> int:
+    """Revise already-computed minutes once late data lands (CoinGecko derivatives snapshots arrive minutes late)."""
+    sym2u = await _sym_map(pool)
+    n = 0
+    for m in sorted(set(minutes)):
+        n += await _fv_minute(pool, m, sym2u, upsert=True)
+    return n
+
+
+async def _fv_minute(pool, m, sym2u: dict[str, list[str]], upsert: bool) -> int:
+    cols = ["ts", "underlying", "fv", "band_bps", "n_sources", "confidence", "session", "sources"]
+    async with pool.connection() as conn:
+        # Venue polls of this minute, plus CEX perp prints whose own trade time (last_traded_at) falls in it.
+        cur = await conn.execute("""select source, venue, market, symbol, bid, ask, mid, mark, oracle, index_px, last,
+                                           volume_24h, extra, ts from ref_prices
+                                    where symbol = any(%s) and (
+                                      (source <> 'coingecko_deriv' and ts >= %s and ts < %s + interval '1 minute')
+                                      or (source = 'coingecko_deriv' and ts > %s - interval '2 minutes' and ts < %s + interval '20 minutes'
+                                          and (extra->>'last_traded_at')::bigint >= extract(epoch from %s)::bigint - 90
+                                          and (extra->>'last_traded_at')::bigint < extract(epoch from %s)::bigint + 60))""",
+                                 (list(sym2u), m, m, m, m, m, m))
+        names = [d.name for d in cur.description]
+        latest: dict[tuple, dict] = {}
+        for r in await cur.fetchall():
+            d = dict(zip(names, r))
+            k = (d["source"], d["venue"], d["market"])
+            if k not in latest or d["ts"] > latest[k]["ts"]:
+                latest[k] = d
+        refs = list(latest.values())
+        cur = await conn.execute("""select distinct on (t.mint) u.underlying, t.stock_price, t.stock_source
+                                    from token_meta t join universe u on u.mint = t.mint
+                                    where t.ts <= %s + interval '1 minute' and t.ts > %s - interval '10 minutes'
+                                      and t.stock_price is not null
+                                    order by t.mint, t.ts desc""", (m, m))
+        metas = [dict(zip(("underlying", "stock_price", "stock_source"), r)) for r in await cur.fetchall()]
+    by_u: dict[str, list[dict]] = {}
+    for r in refs:
+        for u in sym2u.get(r["symbol"], []):
+            by_u.setdefault(u, []).append(r)
+    meta_u: dict[str, list[dict]] = {}
+    for x in metas:
+        meta_u.setdefault(x["underlying"], []).append(x)
+    sess = F.session(m)
+    rows = []
+    for u in set(by_u) | set(meta_u):
+        srcs = F.sources_from_refs(by_u.get(u, []), m) + F.issuer_sources(meta_u.get(u, []), m)
+        res = F.consensus(srcs)
+        if res.fv is None and not res.sources:
+            continue
+        rows.append([m, u, res.fv, res.band_bps, res.n_sources, res.confidence, sess, j(res.sources)])
+    conflict = ("on conflict (underlying, ts) do update set fv=excluded.fv, band_bps=excluded.band_bps, n_sources=excluded.n_sources, "
+                "confidence=excluded.confidence, sources=excluded.sources") if upsert else "on conflict (underlying, ts) do nothing"
+    return await insert_many(pool, "fv", cols, rows, on_conflict=conflict)
 
 
 def unit_ratio(ui_price: float | None, fv: float | None) -> float | None:
