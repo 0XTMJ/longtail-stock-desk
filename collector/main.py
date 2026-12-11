@@ -172,6 +172,7 @@ async def task_meta(pool, http: Http) -> int:
 async def task_refs(pool, http: Http) -> tuple[int, dict]:
     results = await asyncio.gather(*(fn(http) for fn in R.SOURCES.values()), return_exceptions=True)
     total, per = 0, {}
+    minutes: set = set()
     for name, res in zip(R.SOURCES, results):
         if isinstance(res, Exception):
             log.warning("ref source %s failed: %s", name, res)
@@ -180,7 +181,10 @@ async def task_refs(pool, http: Http) -> tuple[int, dict]:
         rows = [[r[c] if c != "extra" else j(r[c]) for c in R.COLS] for r in res]
         per[name] = await insert_many(pool, "ref_prices", R.COLS, rows)
         total += per[name]
+        minutes.update(r["ts"].replace(second=0, microsecond=0) for r in res)
     try:
+        if minutes:
+            await insert_many(pool, "ref_minutes", ["m"], [[m] for m in minutes], on_conflict="on conflict do nothing")
         per["fv"] = (await D.task_fv(pool, max_minutes=5, include_current=True))[0]
     except Exception as e:  # noqa: BLE001
         log.warning("fv after refs failed: %s", e)
@@ -305,14 +309,12 @@ async def task_cg_derivs(pool, http: Http, cg: CoinGecko) -> tuple[int, dict]:
                                  "contract_type": t.get("contract_type"), "last_traded_at": t.get("last_traded_at")}))
     n = await insert_many(pool, "ref_prices", R.COLS, [[r[c] if c != "extra" else j(r[c]) for c in R.COLS] for r in rows])
     # the snapshot is late: revise the FV of the minutes its prints traded in (only minutes already computed)
-    async with pool.connection() as conn:
-        last_fv = (await (await conn.execute("select max(ts) from fv")).fetchone())[0]
     mins = set()
     for r in rows:
         lt = (r["extra"] or {}).get("last_traded_at")
         if isinstance(lt, (int, float)):
             m = dt.datetime.fromtimestamp(lt - lt % 60, dt.timezone.utc)
-            if last_fv and m <= last_fv and ts - m < dt.timedelta(minutes=30):
+            if ts - m < dt.timedelta(minutes=30):
                 mins.add(m)
     revised = await D.recompute_fv(pool, sorted(mins)) if mins else 0
     return n, {"tickers_total": len(tickers), "rwa_linked": n, "fv_minutes_revised": len(mins), "fv_rows": revised}

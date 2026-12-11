@@ -34,23 +34,25 @@ async def task_fv(pool, max_minutes: int = 240, include_current: bool = False) -
     seconds; the standalone task only ever touches completed minutes."""
     sym2u = await _sym_map(pool)
     async with pool.connection() as conn:
-        last = (await (await conn.execute("select max(ts) from fv")).fetchone())[0]
         mins = [r[0] for r in await (await conn.execute("""
-            select distinct date_trunc('minute', ts) m from ref_prices
-            where ts > coalesce(%s, now() - interval '30 days') + interval '59 seconds' and source <> 'coingecko_deriv'
-              and (%s or ts < date_trunc('minute', now()))
-            order by m limit %s""", (last, include_current, max_minutes))).fetchall()]
+            select r.m from ref_minutes r where not exists (select 1 from fv_done d where d.m = r.m)
+              and (%s or r.m < date_trunc('minute', now()))
+            order by r.m limit %s""", (include_current, max_minutes))).fetchall()]
     n = 0
     for m in mins:
         n += await _fv_minute(pool, m, sym2u, upsert=False)
+        async with pool.connection() as conn:
+            await conn.execute("insert into fv_done (m) values (%s) on conflict do nothing", (m,))
     return n, {"minutes": len(mins), "from": str(mins[0]) if mins else None}
 
 
 async def recompute_fv(pool, minutes: list) -> int:
     """Revise already-computed minutes once late data lands (CoinGecko derivatives snapshots arrive minutes late)."""
     sym2u = await _sym_map(pool)
+    async with pool.connection() as conn:
+        done = {r[0] for r in await (await conn.execute("select m from fv_done where m = any(%s)", (list(set(minutes)),))).fetchall()}
     n = 0
-    for m in sorted(set(minutes)):
+    for m in sorted(done):
         n += await _fv_minute(pool, m, sym2u, upsert=True)
     return n
 
