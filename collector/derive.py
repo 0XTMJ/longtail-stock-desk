@@ -47,7 +47,9 @@ async def _task_fv(pool, max_minutes: int = 240, include_current: bool = False) 
         mins = [r[0] for r in await (await conn.execute("""
             select r.m from ref_minutes r where not exists (select 1 from fv_done d where d.m = r.m)
               and (%s or r.m < date_trunc('minute', now()))
-            order by r.m limit %s""", (include_current, max_minutes))).fetchall()]
+            order by case when %s then -extract(epoch from r.m) else extract(epoch from r.m) end limit %s""",
+            (include_current, include_current, max_minutes))).fetchall()]
+    # the refs task works newest-first (the live minute must never wait behind a backfill); the standalone task oldest-first
     n = 0
     for m in mins:
         n += await _fv_minute(pool, m, sym2u, upsert=False)
