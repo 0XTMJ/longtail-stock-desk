@@ -91,3 +91,16 @@ def test_jupiter_stock_price_is_one_reference_that_never_votes():
 def test_aliases():
     assert "ANTHROPIC" in venue_symbols("ANT")
     assert "BRKB" in venue_symbols("BRK.B")
+
+
+def test_cex_perps_one_source_per_exchange_and_stale_dropped():
+    ts = dt.datetime(2026, 12, 11, 16, 0, tzinfo=UTC)
+    now_s = int(ts.timestamp())
+    rows = [
+        {"source": "coingecko_deriv", "venue": "Binance (Futures)", "market": "NVDAUSDT", "last": 126.8, "volume_24h": 1.6e9,
+         "extra": {"last_traded_at": now_s - 5}},
+        {"source": "coingecko_deriv", "venue": "XT.COM (Derivatives)", "market": "NVDA_USDT", "last": 126.9, "volume_24h": 4e8,
+         "extra": {"last_traded_at": now_s - 7200}},
+    ]
+    srcs = sources_from_refs(rows, ts)
+    assert [s.source for s in srcs] == ["cex:binance (futures)"] and srcs[0].kind == "cex_perp"

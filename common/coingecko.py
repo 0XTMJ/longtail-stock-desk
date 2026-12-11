@@ -73,8 +73,17 @@ class CoinGecko:
         return await self.get("/rwas/issuers/list")
 
     # ---- Derivatives -------------------------------------------------------
-    async def derivatives(self) -> list[dict]:
-        return await self.get("/derivatives")
+    async def derivatives(self, max_pages: int = 60) -> list[dict]:
+        """All derivatives tickers (the endpoint pages at 100 per page)."""
+        out: list[dict] = []
+        for page in range(1, max_pages + 1):
+            rows = await self.get("/derivatives", page=page)
+            if not rows:
+                break
+            out += rows
+            if len(rows) < 100:
+                break
+        return out
 
     # ---- Onchain -----------------------------------------------------------
     async def token_pools(self, network: str, address: str, page: int = 1) -> dict:

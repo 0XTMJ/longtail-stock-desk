@@ -192,6 +192,9 @@ def sources_from_refs(rows: list[dict], ts: dt.datetime) -> list[SourcePx]:
             px = r.get("mid")
             key = "ostium"
         elif src == "coingecko_deriv":
+            lt = extra.get("last_traded_at")
+            if isinstance(lt, (int, float)) and not _fresh(dt.datetime.fromtimestamp(lt, dt.timezone.utc), ts):
+                continue
             px = r.get("last")
             key = f"cex:{(r.get('venue') or '').lower()}"
         elif src == "pyth":

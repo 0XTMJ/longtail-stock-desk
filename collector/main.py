@@ -75,7 +75,7 @@ async def task_universe(pool, http: Http, cg: CoinGecko) -> tuple[int, dict]:
     fresh_h = float(os.getenv("UNIVERSE_FRESH_H", "20"))
     async with pool.connection() as conn:
         seen = dict(await (await conn.execute(
-            "select rwa_id, has_solana from rwa_seen where checked_at > now() - make_interval(hours => %s)", (fresh_h,))).fetchall())
+            "select rwa_id, has_solana from rwa_seen where checked_at > now() - %s * interval '1 hour'", (fresh_h,))).fetchall())
         cur = await conn.execute("select rwa_id, mint, underlying, name, asset_type, token_id, token_symbol, issuer_id, issuer_name "
                                  "from universe")
         known: dict[str, list] = {}
@@ -286,12 +286,15 @@ async def task_cg_derivs(pool, http: Http, cg: CoinGecko) -> tuple[int, dict]:
         return 0, {"skipped": "needs CoinGecko Pro/Analyst key"}
     ts = R.now()
     tickers = await cg.derivatives()
+    async with pool.connection() as conn:
+        rwa2u = dict(await (await conn.execute("select distinct rwa_id, underlying from universe")).fetchall())
     rows = []
     for t in tickers:
-        if not t.get("rwa_id"):
-            continue
+        if not t.get("rwa_id") or "hyperliquid" in (t.get("market") or "").lower():
+            continue  # Hyperliquid is collected directly (refs), so it would be double counted
+        sym = rwa2u.get(t["rwa_id"]) or (t.get("index_id") or "").upper()
         rows.append(R.row(ts, source="coingecko_deriv", venue=t.get("market"), market=t.get("symbol"),
-                          symbol=(t.get("index_id") or "").upper(), last=R.f(t.get("price")), index_px=R.f(t.get("index")),
+                          symbol=sym, last=R.f(t.get("price")), index_px=R.f(t.get("index")),
                           funding=R.f(t.get("funding_rate")), open_interest=R.f(t.get("open_interest")),
                           volume_24h=R.f(t.get("volume_24h")),
                           extra={"rwa_id": t.get("rwa_id"), "basis": R.f(t.get("basis")), "spread": R.f(t.get("spread")),
@@ -459,7 +462,7 @@ async def main() -> None:
         every(pool, "titan", float(os.getenv("QUOTE_INTERVAL_S", "600")), lambda: task_titan(pool, http), initial_delay_s=120),
         every(pool, "fv", 60, lambda: D.task_fv(pool), initial_delay_s=45),
         every(pool, "quote_costs", 120, lambda: D.task_quote_costs(pool), initial_delay_s=100),
-        every(pool, "cg_derivs", 600, lambda: task_cg_derivs(pool, http, cg), initial_delay_s=30),
+        every(pool, "cg_derivs", float(os.getenv("CG_DERIVS_INTERVAL_S", "300")), lambda: task_cg_derivs(pool, http, cg), initial_delay_s=30),
     )
 
 
