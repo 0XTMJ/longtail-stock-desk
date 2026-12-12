@@ -85,7 +85,11 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
   const rows: (QuoteCost & { label: string })[] = atSize.map((r) => ({ ...r, label: venueLabel(r.venue, r.provider) }));
   const levels = side === "buy" ? book?.asks ?? null : book?.bids ?? null;
   const mw = walk(levels, size);
-  const mCost = mw?.px && high && fv?.fv ? (side === "buy" ? (mw.px / fv.fv - 1) * 1e4 : (1 - mw.px / fv.fv) * 1e4) : null;
+  // Manifest books are quoted per UI token; only compare with FV when the touch (best bid/ask mid) is within 0.5–2x FV,
+  // so a mis-unit book is never priced while a thin book still shows its real walk cost.
+  const touch = book?.bid && book?.ask ? (book.bid + book.ask) / 2 : book?.bid ?? book?.ask ?? null;
+  const mUnitOk = !!(touch && fv?.fv && touch / fv.fv >= 0.5 && touch / fv.fv <= 2);
+  const mCost = mw?.px && high && fv?.fv && mUnitOk ? (side === "buy" ? (mw.px / fv.fv - 1) * 1e4 : (1 - mw.px / fv.fv) * 1e4) : null;
   rows.sort((a, b) => (a.cost_bps ?? (a.ok ? 1e6 : 1e7)) - (b.cost_bps ?? (b.ok ? 1e6 : 1e7)));
 
   // ladder: best cost per size per side

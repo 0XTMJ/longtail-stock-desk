@@ -41,11 +41,23 @@ export function price(c: MintCtx, side: "buy" | "sell", inAmount: number, outAmo
   const usd = side === "buy" ? inAmount / 1e6 : outAmount / 1e6;
   const qty = side === "buy" ? outAmount * scale : inAmount * scale;
   const px = usd / qty;
-  const ratio = c.usd_price && c.fv ? c.usd_price / c.fv : null;
-  const unitOk = ratio != null && ratio > 0.85 && ratio < 1.15;
+  const ur = unitRatio(c.usd_price, c.fv);
+  const fvUi = c.fv && ur ? c.fv * ur : null;
   const cost_bps =
-    c.fv && c.fv_conf === "high" && unitOk ? (side === "buy" ? (px / c.fv - 1) * 1e4 : (1 - px / c.fv) * 1e4) : null;
+    fvUi && c.fv_conf === "high" ? (side === "buy" ? (px / fvUi - 1) * 1e4 : (1 - px / fvUi) * 1e4) : null;
   return { px, cost_bps };
+}
+
+export const GRAM_PER_OZ = 31.1034768;
+
+/** UI tokens per underlying unit, verified against FV (same rule as collector/derive.py unit_ratio):
+ *  1 for share tokens, 1/31.1 for gram-of-gold tokens, null when the units can't be matched. */
+export function unitRatio(uiPrice: number | null, fv: number | null): number | null {
+  if (!uiPrice || !fv) return null;
+  const r = uiPrice / fv;
+  if (r >= 0.85 && r <= 1.15) return 1;
+  if (r * GRAM_PER_OZ >= 0.85 && r * GRAM_PER_OZ <= 1.15) return 1 / GRAM_PER_OZ;
+  return null;
 }
 
 export function sellAmountRaw(c: MintCtx, sizeUsd: number): number | null {

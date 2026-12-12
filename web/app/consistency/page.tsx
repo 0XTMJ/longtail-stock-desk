@@ -3,6 +3,7 @@ import { CoinGeckoAttribution, Sources } from "@/components/attribution";
 import { FvChart } from "@/components/fv-chart";
 import { TokenSearch } from "@/components/token-search";
 import { Cost, Empty, PageHeader, Pill, Tile } from "@/components/ui";
+import { unitRatio } from "@/server/pricing";
 import { ago, px } from "@/lib/fmt";
 import {
   dispersionBySession, fvCoverage, fvSeries, issuerGaps, latestFv, sourceBias, token, underlyingsWithFv, weekendScoreboard,
@@ -134,21 +135,30 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
             <thead><tr><th>Token</th><th className="!text-left">Issuer</th><th>Exec. mid ($1k)</th><th>Mid vs FV, bps</th><th>Buy cost</th><th>Sell cost</th><th>Jupiter price vs FV</th><th>Quoted</th></tr></thead>
             <tbody>
               {gaps.map((g) => {
-                const mid = g.buy_px && g.sell_px ? (g.buy_px + g.sell_px) / 2 : null;
+                // Prices are per underlying unit (collector-verified ratio). Guard: a price more than 2x or less than 0.5x
+                // FV is never shown as a gap in bps.
+                const inBand = (p: number | null) => p != null && g.fv != null && p / g.fv >= 0.5 && p / g.fv <= 2;
                 const fvOk = g.fv != null && g.fv_conf === "high";
+                const ur = g.unit_ratio && g.unit_ratio > 0 ? g.unit_ratio : unitRatio(g.jup_px, g.fv);
+                const unitsKnown = ur != null;
+                const jup = g.jup_px && ur ? g.jup_px / ur : null;
+                const raw = g.buy_px && g.sell_px ? (g.buy_px + g.sell_px) / 2 : null;
+                const midOk = inBand(g.buy_px) && inBand(g.sell_px);
+                const mid = midOk ? raw : null;
                 const gap = mid && fvOk ? (mid / g.fv! - 1) * 1e4 : null;
-                const jg = g.jup_px && fvOk ? (g.jup_px / g.fv! - 1) * 1e4 : null;
-                const unitOk = jg == null || Math.abs(jg) < 1500;
-                const midOk = gap == null || Math.abs(gap) < 1500;
+                const jg = jup && fvOk && inBand(jup) ? (jup / g.fv! - 1) * 1e4 : null;
+                const status = !fvOk ? (raw || g.jup_px ? "FV not high-confidence" : null)
+                  : !unitsKnown && (raw || g.jup_px) ? "units differ"
+                  : raw && !midOk ? "no clean quote" : null;
                 return (
                   <tr key={g.mint}>
                     <td><Link prefetch={false} className="hover:text-primary hover:underline" href={`/fill?mint=${g.mint}&size=1000`}>{g.token_symbol}</Link></td>
                     <td className="text-left text-muted-foreground">{g.issuer_name}</td>
-                    <td>{mid && midOk ? px(mid) : "–"}</td>
-                    <td>{!fvOk && mid ? <span className="text-faint">FV not high-confidence</span> : !unitOk ? <Pill tone="warn">units differ</Pill> : !midOk ? <Pill tone="warn">no clean quote</Pill> : <span className="num">{gap != null ? gap.toFixed(1) : "–"}</span>}</td>
+                    <td>{mid ? px(mid) : "–"}</td>
+                    <td>{status === "FV not high-confidence" ? <span className="text-faint">{status}</span> : status ? <Pill tone="warn">{status}</Pill> : <span className="num">{gap != null ? gap.toFixed(1) : "–"}</span>}</td>
                     <td><Cost v={g.buy_cost} /></td>
                     <td><Cost v={g.sell_cost} /></td>
-                    <td>{unitOk ? <span className="num">{jg != null ? jg.toFixed(1) : "–"}</span> : "–"}</td>
+                    <td><span className="num">{jg != null ? jg.toFixed(1) : "–"}</span></td>
                     <td className="text-faint">{ago(g.ts)}</td>
                   </tr>
                 );
@@ -158,8 +168,9 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
         ) : <Empty>No Solana token for {u}.</Empty>}
         <Sources>
           Executable mid = average of the best $1k buy and best $1k sell price across all quoted routes in the latest 15 minutes. A gap is only an opportunity if the buy cost on the cheap token plus
-          the sell cost on the rich one is smaller than the gap. Gaps are only scored against a high-confidence FV; a mid more than 15% from FV is shown as
-          “no clean quote” (no route with real depth at $1k).
+          the sell cost on the rich one is smaller than the gap. Prices are per share (per troy ounce for gram-gold tokens), using the token-to-share
+          ratio checked against Jupiter&apos;s price. Gaps are only scored against a high-confidence FV, and a best buy or best sell below 0.5× or above 2× FV is never
+          shown as a gap: “no clean quote” means no route has real depth at $1k; “units differ” means the token&apos;s units couldn&apos;t be matched to a share.
         </Sources>
       </Tile>
 

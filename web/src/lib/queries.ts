@@ -104,10 +104,12 @@ export async function fvSeries(underlying: string, hours = 48) {
 
 const ROUTE = `case when venue = 'titan' then 'titan:' || coalesce(provider, '?') else venue end`;
 
-/** Latest quote per route x side x size within the last 45 minutes. */
+/** Latest quote per route x side x size within the last 45 minutes. px is per underlying unit (per share, per oz for gram-gold tokens)
+ *  when the collector verified the unit ratio; otherwise per UI token, and cost_bps is null. */
 export async function latestQuotes(mint: string): Promise<QuoteCost[]> {
   return q<QuoteCost>(
-    `select distinct on (${ROUTE}, side, size_usd) ${ROUTE} as route, ts, venue, provider, swap_type, side, size_usd, px, fv, fv_conf,
+    `select distinct on (${ROUTE}, side, size_usd) ${ROUTE} as route, ts, venue, provider, swap_type, side, size_usd,
+            px / coalesce(unit_ratio, 1) px, fv, fv_conf,
             cost_bps, cost_ex_fee_bps, fee_bps, ok, error, usd
      from quote_costs where mint = $1 and ts > now() - interval '45 minutes'
      order by ${ROUTE}, side, size_usd, ts desc`,
@@ -272,18 +274,20 @@ export async function fvCoverage() {
 
 /** Cross-issuer gaps: each issuer token's executable mid and Jupiter price vs FV.
  *  Mid = best $1k buy and best $1k sell across every provider in the last 15 min of quotes for that mint
- *  (one Jupiter and one Titan cycle), so one provider's broken route can't set the mid. */
+ *  (one Jupiter and one Titan cycle), so one provider's broken route can't set the mid. Prices are divided by the
+ *  collector's verified unit ratio (tokens per share or per oz); quotes without one are left out. */
 export async function issuerGaps(underlying: string) {
   return q<{ mint: string; token_symbol: string; issuer_name: string; buy_px: number | null; sell_px: number | null; buy_cost: number | null;
-             sell_cost: number | null; jup_px: number | null; fv: number | null; fv_conf: string | null; ts: string | null }>(
+             sell_cost: number | null; jup_px: number | null; unit_ratio: number | null; fv: number | null; fv_conf: string | null; ts: string | null }>(
     `select u.mint, u.token_symbol, u.issuer_name,
-            (select min(px) from quote_costs q where q.mint = u.mint and side = 'buy' and size_usd = 1000 and ok and px > 0
+            (select min(px / unit_ratio) from quote_costs q where q.mint = u.mint and side = 'buy' and size_usd = 1000 and ok and px > 0 and unit_ratio > 0
                and q.ts > (select max(ts) from quote_costs l where l.mint = u.mint) - interval '15 minutes') buy_px,
-            (select max(px) from quote_costs q where q.mint = u.mint and side = 'sell' and size_usd = 1000 and ok and px > 0
+            (select max(px / unit_ratio) from quote_costs q where q.mint = u.mint and side = 'sell' and size_usd = 1000 and ok and px > 0 and unit_ratio > 0
                and q.ts > (select max(ts) from quote_costs l where l.mint = u.mint) - interval '15 minutes') sell_px,
             (select min(cost_bps) from quote_costs q where q.mint = u.mint and side = 'buy' and size_usd = 1000 and ts > now() - interval '13 hours') buy_cost,
             (select min(cost_bps) from quote_costs q where q.mint = u.mint and side = 'sell' and size_usd = 1000 and ts > now() - interval '13 hours') sell_cost,
             (select usd_price from token_meta t where t.mint = u.mint order by ts desc limit 1) jup_px,
+            (select unit_ratio from quote_costs q where q.mint = u.mint order by ts desc limit 1) unit_ratio,
             f.fv, f.confidence fv_conf,
             (select ts from quote_costs q where q.mint = u.mint order by ts desc limit 1) ts
      from universe u
