@@ -135,15 +135,17 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
             <tbody>
               {gaps.map((g) => {
                 const mid = g.buy_px && g.sell_px ? (g.buy_px + g.sell_px) / 2 : null;
-                const gap = mid && g.fv ? (mid / g.fv - 1) * 1e4 : null;
-                const jg = g.jup_px && g.fv ? (g.jup_px / g.fv - 1) * 1e4 : null;
+                const fvOk = g.fv != null && g.fv_conf === "high";
+                const gap = mid && fvOk ? (mid / g.fv! - 1) * 1e4 : null;
+                const jg = g.jup_px && fvOk ? (g.jup_px / g.fv! - 1) * 1e4 : null;
                 const unitOk = jg == null || Math.abs(jg) < 1500;
+                const midOk = gap == null || Math.abs(gap) < 1500;
                 return (
                   <tr key={g.mint}>
                     <td><Link prefetch={false} className="hover:text-primary hover:underline" href={`/fill?mint=${g.mint}&size=1000`}>{g.token_symbol}</Link></td>
                     <td className="text-left text-muted-foreground">{g.issuer_name}</td>
-                    <td>{mid ? px(mid) : "–"}</td>
-                    <td>{unitOk ? <span className="num">{gap != null ? gap.toFixed(1) : "–"}</span> : <Pill tone="warn">units differ</Pill>}</td>
+                    <td>{mid && midOk ? px(mid) : "–"}</td>
+                    <td>{!fvOk && mid ? <span className="text-faint">FV not high-confidence</span> : !unitOk ? <Pill tone="warn">units differ</Pill> : !midOk ? <Pill tone="warn">no clean quote</Pill> : <span className="num">{gap != null ? gap.toFixed(1) : "–"}</span>}</td>
                     <td><Cost v={g.buy_cost} /></td>
                     <td><Cost v={g.sell_cost} /></td>
                     <td>{unitOk ? <span className="num">{jg != null ? jg.toFixed(1) : "–"}</span> : "–"}</td>
@@ -155,8 +157,9 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
           </table></div>
         ) : <Empty>No Solana token for {u}.</Empty>}
         <Sources>
-          Executable mid = average of the latest $1k buy and sell prices (best route). A gap is only an opportunity if the buy cost on the cheap token plus
-          the sell cost on the rich one is smaller than the gap.
+          Executable mid = average of the best $1k buy and best $1k sell price across all quoted routes in the latest 15 minutes. A gap is only an opportunity if the buy cost on the cheap token plus
+          the sell cost on the rich one is smaller than the gap. Gaps are only scored against a high-confidence FV; a mid more than 15% from FV is shown as
+          “no clean quote” (no route with real depth at $1k).
         </Sources>
       </Tile>
 

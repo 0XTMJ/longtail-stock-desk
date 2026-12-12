@@ -270,19 +270,25 @@ export async function fvCoverage() {
   );
 }
 
-/** Cross-issuer gaps: each issuer token's executable mid ($1k buy/sell) and Jupiter price vs FV. */
+/** Cross-issuer gaps: each issuer token's executable mid and Jupiter price vs FV.
+ *  Mid = best $1k buy and best $1k sell across every provider in the last 15 min of quotes for that mint
+ *  (one Jupiter and one Titan cycle), so one provider's broken route can't set the mid. */
 export async function issuerGaps(underlying: string) {
   return q<{ mint: string; token_symbol: string; issuer_name: string; buy_px: number | null; sell_px: number | null; buy_cost: number | null;
-             sell_cost: number | null; jup_px: number | null; fv: number | null; ts: string | null }>(
+             sell_cost: number | null; jup_px: number | null; fv: number | null; fv_conf: string | null; ts: string | null }>(
     `select u.mint, u.token_symbol, u.issuer_name,
-            (select px from quote_costs q where q.mint = u.mint and side = 'buy' and size_usd = 1000 and ok order by ts desc limit 1) buy_px,
-            (select px from quote_costs q where q.mint = u.mint and side = 'sell' and size_usd = 1000 and ok order by ts desc limit 1) sell_px,
+            (select min(px) from quote_costs q where q.mint = u.mint and side = 'buy' and size_usd = 1000 and ok and px > 0
+               and q.ts > (select max(ts) from quote_costs l where l.mint = u.mint) - interval '15 minutes') buy_px,
+            (select max(px) from quote_costs q where q.mint = u.mint and side = 'sell' and size_usd = 1000 and ok and px > 0
+               and q.ts > (select max(ts) from quote_costs l where l.mint = u.mint) - interval '15 minutes') sell_px,
             (select min(cost_bps) from quote_costs q where q.mint = u.mint and side = 'buy' and size_usd = 1000 and ts > now() - interval '13 hours') buy_cost,
             (select min(cost_bps) from quote_costs q where q.mint = u.mint and side = 'sell' and size_usd = 1000 and ts > now() - interval '13 hours') sell_cost,
             (select usd_price from token_meta t where t.mint = u.mint order by ts desc limit 1) jup_px,
-            (select fv from fv where fv.underlying = u.underlying order by ts desc limit 1) fv,
+            f.fv, f.confidence fv_conf,
             (select ts from quote_costs q where q.mint = u.mint order by ts desc limit 1) ts
-     from universe u where u.underlying = $1 order by u.issuer_name`,
+     from universe u
+     left join lateral (select fv, confidence from fv where fv.underlying = u.underlying order by ts desc limit 1) f on true
+     where u.underlying = $1 order by u.issuer_name`,
     [underlying],
   );
 }
