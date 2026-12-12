@@ -41,7 +41,14 @@ export const venueLabel = (venue: string, provider?: string | null) => {
   if (venue === "jupiter_metis") return "Jupiter Metis (AMM route)";
   if (venue === "jupiter_ultra") return provider === "jupiterz" ? "Jupiter Ultra → JupiterZ RFQ" : `Jupiter Ultra → ${provider ?? "?"}`;
   if (venue === "titan_dart") return "Titan DART";
-  if (venue === "titan") return `Titan → ${provider ?? "?"}`;
+  if (venue === "titan") return provider === "Titan" ? "Titan Gateway" : provider === "Titan-DART" ? "Titan Gateway → DART" : `Titan → ${provider ?? "?"}`;
   if (venue === "manifest") return "Manifest order book";
   return venue;
+};
+
+/** Label for a `route` key ("jupiter_metis", "jupiter_ultra", "titan:Titan", …). */
+export const routeLabel = (r: string) => {
+  const [v, ...rest] = r.split(":");
+  const p = rest.length ? rest[rest.length - 1]! : null;
+  return venueLabel(v!, p).replace("Jupiter Ultra → ?", "Jupiter Ultra (best route)");
 };

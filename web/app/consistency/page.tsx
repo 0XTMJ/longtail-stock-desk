@@ -50,36 +50,40 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
   });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageHeader title={`Is the price of ${u} well defined?`} kicker="Q2 · are the prices consistent?">
-          Every reference source for the underlying, its deviation from the consensus fair value, whether it was kept or rejected,
-          how the band moves by session, and what each issuer&apos;s token trades at against it.
-        </PageHeader>
+    <div className="space-y-12">
+      <div className="space-y-5 border-b border-rule pb-6">
         <TokenSearch base="/consistency" placeholder="Pick an underlying: NVDA, TSLA, CRDO…" />
+        <p className="flex flex-wrap gap-x-3.5 gap-y-1 text-sm leading-7 text-muted-foreground">
+          <span className="text-foreground">Most sources:</span>
+          {list.slice(0, 40).map((x) => (
+            <span key={x.underlying}>
+              <Link prefetch={false} href={`/consistency?u=${encodeURIComponent(x.underlying)}`}
+                aria-current={x.underlying === u ? "page" : undefined}
+                className={x.underlying === u ? "text-foreground underline decoration-2 underline-offset-4" : "hover:text-foreground hover:underline"}>
+                {x.underlying}<sup className="num ml-0.5 text-[10px] text-faint">{x.n}</sup>
+              </Link>
+            </span>
+          ))}
+        </p>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 text-xs">
-        {list.slice(0, 40).map((x) => (
-          <Link key={x.underlying} href={`/consistency?u=${encodeURIComponent(x.underlying)}`}
-            className={`rounded-full border px-2.5 py-0.5 ${x.underlying === u ? "border-accent-line bg-accent-fade text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}>
-            {x.underlying} <span className="text-faint">{x.n}</span>
-          </Link>
-        ))}
-      </div>
+      <PageHeader title={`Is the price of ${u} well defined?`} kicker="Q2 · are the prices consistent?">
+        Every reference source for the underlying, its deviation from the consensus fair value, whether it was kept or rejected,
+        how the band moves by session, and what each issuer&apos;s token trades at against it.
+      </PageHeader>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Tile title={`Reference stack · ${u}`} className="lg:col-span-2" right={fv ? <span className="text-xs text-faint">{ago(fv.ts)} · {fv.session}</span> : null}>
+      <div className="grid gap-10 lg:grid-cols-3">
+        <Tile title={`Reference stack, ${u}`} className="lg:col-span-2" right={fv ? <span className="text-xs text-faint">{ago(fv.ts)} · {fv.session} session</span> : null}>
           {fv ? (
             <>
-              <div className="mb-3 flex flex-wrap items-baseline gap-3">
-                <span className="num text-3xl font-semibold">{fv.fv != null ? `$${px(fv.fv)}` : "–"}</span>
-                <Pill tone={fv.confidence === "high" ? "good" : fv.confidence === "low" ? "warn" : "bad"}>{fv.confidence}</Pill>
-                <Pill>{fv.n_sources} independent sources</Pill>
-                <Pill>band {fv.band_bps?.toFixed(1) ?? "–"} bps</Pill>
+              <div className="mb-4 flex flex-wrap items-baseline gap-x-5 gap-y-2">
+                <span className="display text-[2.75rem] leading-none">{fv.fv != null ? `$${px(fv.fv)}` : "–"}</span>
+                <Pill tone={fv.confidence === "high" ? "good" : fv.confidence === "low" ? "warn" : "bad"}>{fv.confidence} confidence</Pill>
+                <span className="text-xs text-muted-foreground"><span className="num text-foreground">{fv.n_sources}</span> independent sources</span>
+                <span className="text-xs text-muted-foreground">band <span className="num text-foreground">{fv.band_bps?.toFixed(1) ?? "–"}</span> bps</span>
               </div>
-              <table className="btst-table">
-                <thead><tr><th>Source</th><th>Kind</th><th>Price</th><th>vs FV (bps)</th><th>Weight</th><th>Used</th></tr></thead>
+              <div className="table-wide"><table className="btst-table">
+                <thead><tr><th>Source</th><th className="!text-left">Kind</th><th>Price</th><th>vs FV, bps</th><th>Weight</th><th className="!text-left">Used</th></tr></thead>
                 <tbody>
                   {sources.map((s) => (
                     <tr key={s.source}>
@@ -92,7 +96,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
               <Sources>
                 Perp DEXs read directly (Hyperliquid HIP-3 dexes, Lighter, Aster, Pacifica, Ostium); CEX perps from CoinGecko derivatives tickers linked
                 to this RWA by rwa_id. Weight = log10 of 24h notional volume. ref:jupiter_stock is the stock price Jupiter attaches to every issuer&apos;s
@@ -102,7 +106,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
             </>
           ) : <Empty>No reference source lists {u}. Its tokens can only be valued against the issuer or the token&apos;s own trades.</Empty>}
         </Tile>
-        <Tile title="By session (last 72 h)">
+        <Tile title="By session, last 72 h">
           <table className="btst-table">
             <thead><tr><th>Session</th><th>Sources</th><th>Band</th><th>High conf.</th></tr></thead>
             <tbody>
@@ -120,14 +124,14 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
         </Tile>
       </div>
 
-      <Tile title={`Fair value and band · ${u} · last 72 h`}>
+      <Tile title={`Fair value and band, ${u}, last 72 h`}>
         <FvChart data={chartData} />
       </Tile>
 
-      <Tile title={`Cross-issuer gaps · ${u}`}>
+      <Tile title={`Cross-issuer gaps, ${u}`}>
         {gaps.length ? (
-          <table className="btst-table">
-            <thead><tr><th>Token</th><th>Issuer</th><th>Exec. mid ($1k)</th><th>Mid vs FV (bps)</th><th>Buy cost</th><th>Sell cost</th><th>Jupiter price vs FV</th><th>Quoted</th></tr></thead>
+          <div className="table-wide"><table className="btst-table">
+            <thead><tr><th>Token</th><th className="!text-left">Issuer</th><th>Exec. mid ($1k)</th><th>Mid vs FV, bps</th><th>Buy cost</th><th>Sell cost</th><th>Jupiter price vs FV</th><th>Quoted</th></tr></thead>
             <tbody>
               {gaps.map((g) => {
                 const mid = g.buy_px && g.sell_px ? (g.buy_px + g.sell_px) / 2 : null;
@@ -136,7 +140,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
                 const unitOk = jg == null || Math.abs(jg) < 1500;
                 return (
                   <tr key={g.mint}>
-                    <td><Link className="hover:text-primary" href={`/fill?mint=${g.mint}&size=1000`}>{g.token_symbol}</Link></td>
+                    <td><Link prefetch={false} className="hover:text-primary hover:underline" href={`/fill?mint=${g.mint}&size=1000`}>{g.token_symbol}</Link></td>
                     <td className="text-left text-muted-foreground">{g.issuer_name}</td>
                     <td>{mid ? px(mid) : "–"}</td>
                     <td>{unitOk ? <span className="num">{gap != null ? gap.toFixed(1) : "–"}</span> : <Pill tone="warn">units differ</Pill>}</td>
@@ -148,7 +152,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
                 );
               })}
             </tbody>
-          </table>
+          </table></div>
         ) : <Empty>No Solana token for {u}.</Empty>}
         <Sources>
           Executable mid = average of the latest $1k buy and sell prices (best route). A gap is only an opportunity if the buy cost on the cheap token plus
@@ -156,13 +160,13 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
         </Sources>
       </Tile>
 
-      <Tile title="Weekend price-discovery scoreboard · Fri 11 Dec close → Mon 14 Dec open">
+      <Tile title="Weekend price discovery: Friday 11 Dec close to Monday 14 Dec open">
         {openDone && sbPre.length ? (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-10 lg:grid-cols-2">
             {[["Price at Mon 09:29 ET (pre-open)", sbPre], ["Price at Sun 20:00 ET (weekend only)", sbSun]].map(([title, rows]) => (
               <div key={title as string}>
-                <div className="tile-label mb-2">{title as string}</div>
-                <table className="btst-table">
+                <div className="display mb-2 text-base text-foreground">{title as string}</div>
+                <div className="table-wide"><table className="btst-table">
                   <thead><tr><th>Source</th><th>Names</th><th>Median error</th><th>Fri close error</th><th>Beat Fri close</th><th>Direction hit</th></tr></thead>
                   <tbody>
                     {(rows as Awaited<ReturnType<typeof weekendScoreboard>>).map((r) => (
@@ -176,13 +180,13 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               </div>
             ))}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            Collecting. Every source&apos;s price is stored each minute through the weekend; at 14:46 UTC on Monday 14 Dec this table ranks which
+          <p className="prose-body text-sm text-muted-foreground">
+            <span className="text-foreground">Collecting.</span> Every source&apos;s price is stored each minute through the weekend; at 14:46 UTC on Monday 14 Dec this table ranks which
             source (each perp DEX, each CEX perp, each issuer&apos;s token on Solana) best predicted the Monday open (consensus FV averaged over
             09:31–09:46 ET), against the naive Friday-close predictor.
           </p>
@@ -190,7 +194,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
         <Sources>Error = |source price / Monday open − 1|. Direction hit = the source moved the same way from Friday&apos;s close as the open did.</Sources>
       </Tile>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-10 lg:grid-cols-2">
         <Tile title="Is the price defined at all? Universe coverage now">
           <table className="btst-table">
             <thead><tr><th>Tier</th><th>Underlyings</th><th>Any reference</th><th>High-confidence FV</th></tr></thead>
@@ -202,8 +206,8 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
           </table>
           <Sources>Tiers by tokenized 24h volume from CoinGecko RWA data: A = top 12 underlyings, B = next 40, C = every other name with a Solana token.</Sources>
           <CoinGeckoAttribution what="Universe and tiers" className="mt-1" />
-          <div className="mt-4 tile-label">Dispersion by tier and session (all minutes collected)</div>
-          <table className="btst-table mt-1">
+          <div className="display mt-8 text-base text-foreground">Dispersion by tier and session (all minutes collected)</div>
+          <div className="table-wide mt-1"><table className="btst-table">
             <thead><tr><th>Tier</th>{SESS.map((s) => <th key={s}>{s}</th>)}</tr></thead>
             <tbody>
               {["A", "B", "C"].map((t) => (
@@ -216,11 +220,11 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <Sources>Cell = median FV band · median number of sources.</Sources>
         </Tile>
-        <Tile title="Who sits where: each source's deviation from FV (median, bps)">
-          <div className="max-h-[420px] overflow-auto">
+        <Tile title="Who sits where: each source's median deviation from fair value, bps">
+          <div className="table-frame">
             <table className="btst-table">
               <thead><tr><th>Source</th>{SESS.map((s) => <th key={s}>{s}</th>)}</tr></thead>
               <tbody>

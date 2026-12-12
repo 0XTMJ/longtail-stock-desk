@@ -2,8 +2,8 @@ import Link from "next/link";
 import { CoinGeckoAttribution, Sources } from "@/components/attribution";
 import { LiveQuote } from "@/components/live-quote";
 import { TokenSearch } from "@/components/token-search";
-import { Cost, Empty, PageHeader, Pill, Tile } from "@/components/ui";
-import { ago, compactUsd, px, SIZES, shortAddr, venueLabel } from "@/lib/fmt";
+import { Cost, Empty, PageHeader, Pill, Seg, Tile, Venue } from "@/components/ui";
+import { ago, compactUsd, px, routeLabel, SIZES, shortAddr, venueLabel } from "@/lib/fmt";
 import {
   cexVenues, costHistory, latestFv, latestQuotes, manifestBook, poolsFor, siblings, token, type QuoteCost,
 } from "@/lib/queries";
@@ -27,13 +27,38 @@ function walk(levels: [number, number][] | null, sizeUsd: number) {
 
 const SESS = ["regular", "extended", "overnight", "weekend"] as const;
 
+const DEFAULT_MINT = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh"; // NVDAx
+const EXAMPLES = [
+  ["NVDAx", "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh"],
+  ["NVDAon", "gEGtLTPNQ7jcg25zTetkbmF7teoDLcrfTnQfmn2ondo"],
+  ["CRDOon (long tail)", "d4Rc6KvP3nQT8zC86Z31zM1DJCSfUD6y424cKnZondo"],
+  ["TSMon (long tail)", "keybg184d4vyXeQdFqs4o99YsMg7xBthxTJ6Ky3ondo"],
+] as const;
+
+function SearchBar({ current }: { current?: string }) {
+  return (
+    <div className="flex flex-col gap-2 border-b border-rule pb-6 md:flex-row md:items-center md:gap-6">
+      <TokenSearch />
+      <p className="text-sm text-muted-foreground">
+        Try{" "}
+        {EXAMPLES.map(([l, m], i) => (
+          <span key={m}>
+            {i ? ", " : ""}
+            {m === current ? <span className="text-foreground">{l}</span> : <Link prefetch={false} className="link" href={`/fill?mint=${m}`}>{l}</Link>}
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
 export default async function FillPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  if (!sp.mint) return <FillLanding />;
+  sp.mint = sp.mint || DEFAULT_MINT;
   const side = sp.side === "sell" ? "sell" : "buy";
   const size = SIZES.includes(Number(sp.size) as (typeof SIZES)[number]) ? Number(sp.size) : 25000;
   const t = await token(sp.mint);
-  if (!t) return <Empty>Unknown token. <Link className="text-primary" href="/fill">Search again</Link>.</Empty>;
+  if (!t) return <div className="space-y-8"><SearchBar /><Empty>Unknown token. Search again above.</Empty></div>;
   const [fv, quotes, hist, book, pools, sibs, cex] = await Promise.all([
     latestFv(t.underlying), latestQuotes(t.mint), costHistory(t.mint, side, size), manifestBook(t.mint), poolsFor(t.mint), siblings(t.underlying),
     cexVenues(t.rwa_id),
@@ -90,26 +115,27 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
   const q = (o: Record<string, string | number>) => `/fill?${new URLSearchParams({ mint: t.mint, side, size: String(size), ...Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(v)])) })}`;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageHeader title={`${t.token_symbol} · ${t.name}`} kicker={`Fill desk · ${t.issuer_name} · tier ${t.tier}`}>
-          <span className="num text-xs">{shortAddr(t.mint, 6)}</span> · onchain multiplier{" "}
-          <span className="num">{t.effective_mult != null ? t.effective_mult.toFixed(6) : "unknown"}</span>
-          {t.has_scaled_ui ? " (Token-2022 scaled UI)" : ""} · decimals {t.decimals ?? "?"}
-        </PageHeader>
-        <TokenSearch />
+    <div className="space-y-12">
+      <SearchBar current={t.mint} />
+      <div className="space-y-4">
+      <PageHeader title={<>{t.token_symbol} <span className="text-muted-foreground">· {t.name}</span></>} kicker={`Fill desk · ${t.issuer_name} · tier ${t.tier}`} />
+      <p className="font-sans text-sm text-muted-foreground">
+        Mint <span className="num text-foreground">{shortAddr(t.mint, 6)}</span> · onchain multiplier{" "}
+        <span className="num text-foreground">{t.effective_mult != null ? t.effective_mult.toFixed(6) : "unknown"}</span>
+        {t.has_scaled_ui ? " (Token-2022 scaled UI)" : ""} · decimals <span className="num text-foreground">{t.decimals ?? "?"}</span>
+      </p>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Tile title="Fair value (consensus)" right={<Link className="text-xs text-primary hover:underline" href={`/consistency?u=${encodeURIComponent(t.underlying)}`}>sources →</Link>}>
+      <div className="grid gap-10 lg:grid-cols-3">
+        <Tile title="Fair value, consensus" right={<Link prefetch={false} className="link text-sm" href={`/consistency?u=${encodeURIComponent(t.underlying)}`}>Sources →</Link>}>
           {fv ? (
             <>
-              <div className="num text-3xl font-semibold">{fv.fv != null ? `$${px(fv.fv)}` : "–"}</div>
-              <div className="mt-2 flex flex-wrap gap-2 text-xs">
+              <div className="display text-[2.75rem] leading-none">{fv.fv != null ? `$${px(fv.fv)}` : "–"}</div>
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <Pill tone={fv.confidence === "high" ? "good" : fv.confidence === "low" ? "warn" : "bad"}>{fv.confidence} confidence</Pill>
-                <Pill>{fv.n_sources} sources</Pill>
-                <Pill>band {fv.band_bps != null ? fv.band_bps.toFixed(1) : "–"} bps</Pill>
-                <Pill>{fv.session}</Pill>
+                <span><span className="num text-foreground">{fv.n_sources}</span> sources</span>
+                <span>band <span className="num text-foreground">{fv.band_bps != null ? fv.band_bps.toFixed(1) : "–"}</span> bps</span>
+                <span>{fv.session} session</span>
                 <span className="text-faint">{ago(fv.ts)}</span>
               </div>
               {!high ? <p className="mt-2 text-xs text-warn">Fewer than 3 independent sources agree: costs are not shown in bps against this FV.</p> : null}
@@ -118,27 +144,27 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
             <p className="text-sm text-muted-foreground">No reference prices for {t.underlying}: no perp, CEX perp or oracle lists it. Costs can&apos;t be measured.</p>
           )}
         </Tile>
-        <Tile title="Fillable size (best route, latest ladder)">
+        <Tile title="Fillable size, best route">
           <table className="btst-table">
             <thead><tr><th>Within</th><th>Buy</th><th>Sell</th></tr></thead>
             <tbody>
               {[25, 50, 100].map((thr) => (
                 <tr key={thr}>
-                  <td>{thr} bps of FV</td>
+                  <td>within {thr} bps</td>
                   <td>{fillable(thr, "buy") ? `≥ ${compactUsd(fillable(thr, "buy"))}` : "–"}</td>
                   <td>{fillable(thr, "sell") ? `≥ ${compactUsd(fillable(thr, "sell"))}` : "–"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="mt-2 text-[11px] text-faint">Largest ladder size ($1k / $25k / $100k / $250k) whose best all-in cost is within the threshold.</p>
+          <Sources>Largest ladder size ($1k / $25k / $100k / $250k) whose best all-in cost is within the threshold of fair value.</Sources>
         </Tile>
-        <Tile title="RFQ vs AMM">
-          <p className="text-sm">
+        <Tile title="RFQ against the AMM">
+          <p className="display text-[1.25rem] leading-snug">
             {!metisAny && rfqAny ? (
-              <>No AMM route at any size: <span className="font-semibold">only JupiterZ RFQ fills this token</span>.</>
+              <>No AMM route at any size: <span className="font-medium">only JupiterZ RFQ fills this token</span>.</>
             ) : cross ? (
-              <>JupiterZ RFQ beats the AMM route from <span className="num font-semibold">{compactUsd(cross)}</span> ({side}).</>
+              <>JupiterZ RFQ beats the AMM route from <span className="font-medium">{compactUsd(cross)}</span> ({side}).</>
             ) : metisAny && rfqAny ? (
               <>The AMM route is cheaper than JupiterZ RFQ at every quoted size ({side}).</>
             ) : !metisAny && !rfqAny ? (
@@ -147,33 +173,28 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
               <>Only the AMM route quotes this token.</>
             )}
           </p>
-          <p className="mt-2 text-[11px] text-faint">From the latest Jupiter Metis and Ultra quotes, all-in (Ultra includes its 10 bps fee).</p>
+          <Sources>From the latest Jupiter Metis and Ultra quotes, all-in (Ultra includes its 10 bps fee).</Sources>
         </Tile>
       </div>
 
       <Tile
-        title={`Routes · ${side} · $${size.toLocaleString()}`}
+        title={`Every route for a $${size.toLocaleString()} ${side}, ranked`}
         right={
-          <div className="flex flex-wrap gap-1 text-xs">
-            {(["buy", "sell"] as const).map((s) => (
-              <Link key={s} href={q({ side: s })} className={`rounded px-2 py-0.5 ${s === side ? "bg-accent-fade text-primary" : "text-muted-foreground"}`}>{s}</Link>
-            ))}
-            <span className="mx-1 text-faint">|</span>
-            {SIZES.map((s) => (
-              <Link key={s} href={q({ size: s })} className={`num rounded px-2 py-0.5 ${s === size ? "bg-accent-fade text-primary" : "text-muted-foreground"}`}>{compactUsd(s)}</Link>
-            ))}
+          <div className="flex flex-wrap gap-2">
+            <Seg label="Side" items={(["buy", "sell"] as const).map((s) => ({ href: q({ side: s }), label: s, active: s === side }))} />
+            <Seg label="Size" items={SIZES.map((s) => ({ href: q({ size: s }), label: <span className="num">{compactUsd(s)}</span>, active: s === size }))} />
           </div>
         }
       >
         {rows.length === 0 && !mw ? (
           <Empty>No quotes for this size in the last 45 minutes{t.tier === "C" ? " (tier C names are swept twice a day; the live quote below is fetched now)" : ""}.</Empty>
         ) : (
-          <table className="btst-table">
-            <thead><tr><th>Route</th><th>Price</th><th>All-in vs FV (bps)</th><th>Ex router fee</th><th>Status</th><th>Quoted</th></tr></thead>
+          <div className="table-wide"><table className="btst-table">
+            <thead><tr><th>Route</th><th>Price</th><th>All-in vs FV, bps</th><th>Ex router fee</th><th className="!text-left">Status</th><th>Quoted</th></tr></thead>
             <tbody>
-              {rows.map((r) => (
+              {rows.map((r, i) => (
                 <tr key={r.route}>
-                  <td>{r.label}</td>
+                  <td><Venue route={r.venue} provider={r.provider} label={<>{r.label}{i === 0 && r.cost_bps != null ? <span className="ml-2 text-xs text-primary">best</span> : null}</>} /></td>
                   <td>{r.px != null ? `$${px(r.px)}` : "–"}</td>
                   <td><Cost v={r.cost_bps} /></td>
                   <td><Cost v={r.cost_ex_fee_bps} /></td>
@@ -183,7 +204,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
               ))}
               {book ? (
                 <tr>
-                  <td>Manifest order book <span className="text-faint">({shortAddr(book.market)})</span></td>
+                  <td><Venue route="manifest" label={<>Manifest order book <span className="text-faint">({shortAddr(book.market)})</span></>} /></td>
                   <td>{mw?.px ? `$${px(mw.px)}` : "–"}</td>
                   <td><Cost v={mw?.complete ? mCost : null} /></td>
                   <td><Cost v={mw?.complete ? mCost : null} /></td>
@@ -192,7 +213,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
                 </tr>
               ) : null}
             </tbody>
-          </table>
+          </table></div>
         )}
         <Sources>
           All-in = USDC in or out ÷ token UI amount (raw × onchain multiplier ÷ 10^decimals), against the FV of the same minute; positive is worse than FV.
@@ -200,12 +221,12 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
         </Sources>
       </Tile>
 
-      <Tile title="Live executable quote · sign in your wallet">
+      <Tile title="Live executable quote, signed in your own wallet">
         <LiveQuote mint={t.mint} side={side} size={size} symbol={t.token_symbol} />
       </Tile>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Tile title="Cost ladder (latest, bps vs FV)">
+      <div className="space-y-12">
+        <Tile title="Cost ladder: latest, bps against fair value">
           {routes.length ? (
             <div className="overflow-x-auto">
               <table className="btst-table">
@@ -215,7 +236,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
                 <tbody>
                   {routes.map((r) => (
                     <tr key={r}>
-                      <td>{venueLabel(r.startsWith("titan:") ? "titan" : r, r.startsWith("titan:") ? r.slice(6) : null).replace("Jupiter Ultra → ?", "Jupiter Ultra (best route)")}</td>
+                      <td><Venue route={r} label={routeLabel(r)} /></td>
                       {(["buy", "sell"] as const).flatMap((sd) => SIZES.map((s) => {
                         const c = cell(r, s, sd);
                         return <td key={`${sd}${s}`}>{c ? (c.ok ? <Cost v={c.cost_bps} /> : <span className="text-red">✕</span>) : <span className="text-faint">·</span>}</td>;
@@ -228,32 +249,32 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
           ) : <Empty>No recent quotes.</Empty>}
           <Sources>✕ = the route returned no quote at that size. · = not quoted.</Sources>
         </Tile>
-        <Tile title={`Cost by session · ${side} $${size.toLocaleString()} · median (p10–p90)`}>
+        <Tile title={`Cost by session, ${side} $${size.toLocaleString()}: median (p10–p90)`}>
           {hist.length ? (
-            <table className="btst-table">
+            <div className="table-wide"><table className="btst-table">
               <thead><tr><th>Route</th>{SESS.map((s) => <th key={s}>{s}</th>)}</tr></thead>
               <tbody>
                 {[...new Set(hist.map((h) => h.route))].map((r) => (
                   <tr key={r}>
-                    <td>{r}</td>
+                    <td><Venue route={r} label={routeLabel(r)} /></td>
                     {SESS.map((s) => {
                       const h = hist.find((x) => x.route === r && x.session === s);
                       return (
                         <td key={s} title={h ? `${h.n} quotes, ${h.n_ok} with a route` : ""}>
-                          {h && h.p50 != null ? (<><Cost v={h.p50} /> <span className="text-[10px] text-faint">({h.p10?.toFixed(0)}–{h.p90?.toFixed(0)})</span></>) : h ? <span className="text-faint">{h.n_ok}/{h.n}</span> : "·"}
+                          {h && h.p50 != null ? (<><Cost v={h.p50} /> <span className="text-[11px] text-faint">({h.p10?.toFixed(0)}–{h.p90?.toFixed(0)})</span></>) : h ? <span className="text-faint">{h.n_ok}/{h.n}</span> : "·"}
                         </td>
                       );
                     })}
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           ) : <Empty>No history yet.</Empty>}
           <Sources>Sessions in New York time: regular 9:30–16:00, extended 4:00–9:30 and 16:00–20:00, overnight 20:00–4:00, weekend Fri 20:00 → Sun 20:00.</Sources>
         </Tile>
       </div>
 
-      <Tile title={`Off Solana: CEX spot venues for ${t.underlying} tokens · ${side} $${size.toLocaleString()} (estimate)`}>
+      <Tile title={`Off Solana: centralised spot venues for ${t.underlying} tokens, ${side} $${size.toLocaleString()} (estimate)`}>
         {cexRows.length ? (
           <div className="overflow-x-auto">
             <table className="btst-table">
@@ -261,7 +282,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
               <tbody>
                 {cexRows.slice(0, 15).map((c) => (
                   <tr key={c.exchange + c.base + c.target}>
-                    <td>{c.trade_url ? <a className="hover:text-primary" href={c.trade_url} target="_blank" rel="noreferrer">{c.exchange}</a> : c.exchange}</td>
+                    <td>{c.trade_url ? <a className="hover:text-primary hover:underline" href={c.trade_url} target="_blank" rel="noreferrer">{c.exchange}</a> : c.exchange}</td>
                     <td className="text-left">{c.base}/{c.target}</td>
                     <td className="text-left text-muted-foreground">{c.coin_id}</td>
                     <td>{c.last_usd && fv?.fv ? ((c.last_usd / fv.fv - 1) * 1e4).toFixed(1) : "–"}</td>
@@ -279,15 +300,15 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
         <CoinGeckoAttribution what="Venues, spreads and depth" className="mt-1" />
       </Tile>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Tile title={`Same stock, other issuers · $${size.toLocaleString()}`}>
+      <div className="grid gap-10 lg:grid-cols-2">
+        <Tile title={`Same stock, other issuers, $${size.toLocaleString()}`}>
           {sibMap.length ? (
             <table className="btst-table">
               <thead><tr><th>Token</th><th>Issuer</th><th>Best buy</th><th>Best sell</th></tr></thead>
               <tbody>
                 {sibMap.map((s) => (
                   <tr key={s.mint}>
-                    <td><Link className="hover:text-primary" href={`/fill?mint=${s.mint}&side=${side}&size=${size}`}>{s.token_symbol}</Link></td>
+                    <td><Link prefetch={false} className="hover:text-primary hover:underline" href={`/fill?mint=${s.mint}&side=${side}&size=${size}`}>{s.token_symbol}</Link></td>
                     <td className="text-left text-muted-foreground">{s.issuer_name}</td>
                     <td><Cost v={s.best_buy} /></td>
                     <td><Cost v={s.best_sell} /></td>
@@ -297,14 +318,14 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
             </table>
           ) : <Empty>{sibs.length > 1 ? "Other issuers' tokens have no recent quotes." : "No other issuer tokenizes this stock on Solana."}</Empty>}
         </Tile>
-        <Tile title="Solana pools (CoinGecko onchain)">
+        <Tile title="Solana pools">
           {pools.length ? (
-            <table className="btst-table">
+            <div className="table-wide"><table className="btst-table">
               <thead><tr><th>Pool</th><th>DEX</th><th>Liquidity</th><th>24h volume</th><th>Turnover</th><th>Fee</th></tr></thead>
               <tbody>
                 {pools.sort((a, b) => (b.reserve_usd ?? 0) - (a.reserve_usd ?? 0)).slice(0, 10).map((p) => (
                   <tr key={p.pool}>
-                    <td><Link className="hover:text-primary" href={`/lp?pool=${p.pool}`}>{p.name}</Link></td>
+                    <td><Link prefetch={false} className="hover:text-primary hover:underline" href={`/lp?pool=${p.pool}`}>{p.name}</Link></td>
                     <td className="text-left text-muted-foreground">{p.dex}</td>
                     <td>{compactUsd(p.reserve_usd)}</td>
                     <td>{compactUsd(p.vol_h24)}</td>
@@ -313,35 +334,11 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           ) : <Empty>CoinGecko lists no Solana pool for this token: fills come from RFQ or an order book.</Empty>}
           <CoinGeckoAttribution what="Pools, liquidity and volume" className="mt-2" />
         </Tile>
       </div>
-    </div>
-  );
-}
-
-async function FillLanding() {
-  return (
-    <div className="space-y-6">
-      <PageHeader title="Fill desk" kicker="Q1 · where do you get filled?">
-        Pick any tokenized stock or ETF on Solana (the whole CoinGecko RWA universe, long tail included). You get every fill route at your
-        size ranked by all-in cost against fair value, the fillable size within 25 / 50 / 100 bps, where RFQ overtakes the AMM, how cost moves
-        by session, cheaper siblings from other issuers, and a live Jupiter quote you can sign in your own wallet.
-      </PageHeader>
-      <TokenSearch />
-      <div className="flex flex-wrap gap-2 text-sm">
-        {[
-          ["NVDAx", "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh"],
-          ["NVDAon", "gEGtLTPNQ7jcg25zTetkbmF7teoDLcrfTnQfmn2ondo"],
-          ["CRDOon (long tail)", "d4Rc6KvP3nQT8zC86Z31zM1DJCSfUD6y424cKnZondo"],
-          ["TSMon (long tail)", "keybg184d4vyXeQdFqs4o99YsMg7xBthxTJ6Ky3ondo"],
-        ].map(([l, m]) => (
-          <Link key={m} href={`/fill?mint=${m}`} className="rounded-full border border-border px-3 py-1 hover:border-accent-line">{l}</Link>
-        ))}
-      </div>
-      <CoinGeckoAttribution what="Universe" />
     </div>
   );
 }

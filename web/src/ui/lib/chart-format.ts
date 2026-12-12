@@ -5,7 +5,7 @@
  * cross the server→client boundary (RSC serialization).
  */
 
-export type YFormat = "num" | "compact" | "usd" | "pct" | "pct1" | "pct0";
+export type YFormat = "num" | "compact" | "usd" | "pct" | "pct1" | "pct0" | "bps" | "int";
 /** `hour` = HH:MM (UTC), for intraday windows where a date tick repeats. */
 export type XFormat = "raw" | "date" | "dte" | "hour";
 
@@ -16,14 +16,14 @@ export type XFormat = "raw" | "date" | "dte" | "hour";
  * (`VenueInfo.color`) and fall back to this palette.
  */
 export const CHART_PALETTE = [
-  "hsl(var(--chart-1))", // cyan — BasisPoint action colour
-  "hsl(var(--chart-2))", // Solana purple
-  "hsl(var(--chart-3))", // Solana green
-  "hsl(var(--chart-4))", // amber
-  "hsl(var(--chart-5))", // sky
-  "hsl(var(--chart-6))", // rose
-  "hsl(var(--chart-7))", // teal
-  "hsl(var(--chart-8))", // neutral
+  "hsl(var(--chart-1))", // ink blue (the subject)
+  "hsl(var(--chart-2))", // ink-2
+  "hsl(var(--chart-3))", // ink-3
+  "hsl(var(--chart-4))",
+  "hsl(var(--chart-5))",
+  "hsl(var(--chart-6))",
+  "hsl(var(--chart-7))",
+  "hsl(var(--chart-8))",
 ];
 
 /** Palette colour for the i-th series (wraps). */
@@ -37,10 +37,11 @@ export const CHART_ZERO_STROKE = "hsl(var(--chart-neutral) / 0.5)";
 export function compactUsd(value: number): string {
   if (!Number.isFinite(value)) return "—";
   const abs = Math.abs(value);
-  if (abs >= 1e9) return `$${(value / 1e9).toFixed(2)}B`;
-  if (abs >= 1e6) return `$${(value / 1e6).toFixed(2)}M`;
-  if (abs >= 1e3) return `$${(value / 1e3).toFixed(1)}K`;
-  return `$${value.toFixed(2)}`;
+  const sign = value < 0 ? "−" : "";
+  if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(1)}B`;
+  if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(1)}M`;
+  if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(abs >= 1e4 ? 0 : 1)}k`;
+  return `${sign}$${abs.toFixed(0)}`;
 }
 
 /** Compact magnitude with no currency prefix — contracts, counts, notionals. */
@@ -54,12 +55,14 @@ export function compactNum(value: number): string {
 }
 
 export const Y_FORMATTERS: Record<YFormat, (v: number) => string> = {
-  num: (v) => (Math.abs(v) < 1 ? v.toFixed(3) : v.toFixed(2)),
+  num: (v) => (Number.isInteger(v) ? v.toLocaleString("en-US") : Math.abs(v) < 1 ? v.toFixed(2) : v.toLocaleString("en-US", { maximumFractionDigits: 2 })),
   compact: compactNum,
   usd: compactUsd,
   pct: (v) => `${v.toFixed(2)}%`,
   pct1: (v) => `${v.toFixed(1)}%`,
   pct0: (v) => `${v.toFixed(0)}%`,
+  bps: (v) => `${v.toFixed(Math.abs(v) < 10 ? 1 : 0)} bps`,
+  int: (v) => v.toFixed(0),
 };
 
 export function formatX(value: string | number, fmt: XFormat): string {
@@ -77,46 +80,46 @@ export function formatX(value: string | number, fmt: XFormat): string {
 }
 
 /**
- * Chart furniture ink — axis lines, gridlines and tick labels.
- *
- * All of it is drawn from the chart container's `currentColor`, which every
- * wrapper sets to `text-muted-foreground`, so a single set of opacities reads
- * correctly in both themes: the token is light on the dark background and dark
- * on paper.
- *
- * Raise/lower the whole app's axis contrast HERE rather than per chart.
+ * The one chart theme (plans/design-direction.md): page fonts, `rule` gridlines at 1px, no chart border,
+ * direct labels instead of legends, numbers in Plex Mono. Venue colours come from src/lib/venues.ts.
  */
-/** Axis (domain) lines. */
-export const CHART_AXIS_OPACITY = 0.72;
-/** Horizontal gridlines behind the plot — present, but never competing. */
-export const CHART_GRID_OPACITY = 0.3;
-
-/** Shared axis-tick / axis-label / tooltip styling for the recharts wrappers. */
-export const CHART_TICK_STYLE = {
-  fill: "currentColor",
-  fontSize: 10,
-  opacity: 1,
-  fontFamily: "var(--font-mono)",
+export const CHART_THEME = {
+  ink: "#16181D",
+  ink2: "#4A4F57",
+  ink3: "#8A8F98",
+  rule: "#E4E0D8",
+  ruleStrong: "#C9C4BA",
+  accent: "#1D3FBB",
+  positive: "#0F7B4D",
+  negative: "#B42318",
+  sans: "var(--font-sans), system-ui, sans-serif",
+  mono: "var(--font-mono), ui-monospace, monospace",
 } as const;
 
-/** Axis titles ("Equity (USD)", "Strike") — a touch larger than the ticks. */
-export const CHART_AXIS_LABEL_STYLE = {
-  fill: "currentColor",
+/** Kept for the vendored wrappers: axis lines are drawn in rule-strong, gridlines in rule. */
+export const CHART_AXIS_OPACITY = 1;
+export const CHART_GRID_OPACITY = 1;
+
+export const CHART_TICK_STYLE = {
+  fill: CHART_THEME.ink3,
   fontSize: 11,
-  opacity: 1,
+  fontFamily: CHART_THEME.mono,
+} as const;
+
+export const CHART_AXIS_LABEL_STYLE = {
+  fill: CHART_THEME.ink2,
+  fontSize: 12,
+  fontFamily: CHART_THEME.sans,
 } as const;
 
 export const CHART_TOOLTIP_STYLE = {
-  background: "hsl(var(--popover))",
-  border: "1px solid hsl(var(--border))",
-  borderRadius: 6,
-  fontSize: 11,
-  color: "hsl(var(--foreground))",
+  background: "#FFFFFF",
+  border: `1px solid ${CHART_THEME.ruleStrong}`,
+  borderRadius: 2,
+  fontSize: 12,
+  color: CHART_THEME.ink,
 } as const;
 
-/** Tooltip *item* rows need their colour forced: recharts falls back to black
- *  when the series has no own colour (Bar/Pie fills live on Cells), which is
- *  unreadable on the dark popover. */
 export const CHART_TOOLTIP_ITEM_STYLE = {
-  color: "hsl(var(--foreground))",
+  color: CHART_THEME.ink,
 } as const;

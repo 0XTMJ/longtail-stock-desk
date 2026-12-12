@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CoinGeckoAttribution, Sources } from "@/components/attribution";
 import { LpChart } from "@/components/lp-chart";
-import { Empty, PageHeader, Pill, Stat, Tile } from "@/components/ui";
+import { Empty, PageHeader, Pill, Stat, StatRow, Tile } from "@/components/ui";
 import { ago, compactUsd, shortAddr } from "@/lib/fmt";
 import { lpCumulative, lpList, lpPool, poolMeta, type LpStats } from "@/lib/queries";
 
@@ -16,13 +16,18 @@ function VerdictPill({ v }: { v: string }) {
   return <Pill tone={tone}>{v}</Pill>;
 }
 
+function Verdict({ v }: { v: string }) {
+  const c = v === "rewarded" ? "var(--green)" : v === "not rewarded" ? "var(--red)" : v === "break-even" ? "var(--warn)" : "var(--ink-3)";
+  return <span className="display inline-flex items-center gap-2 text-[1.375rem] leading-none"><span className="dot" style={{ background: c }} />{v}</span>;
+}
+
 function Split({ title, data }: { title: string; data: LpStats["by_session"] }) {
   const keys = data ? Object.keys(data) : [];
   if (!keys.length) return null;
   return (
     <div>
-      <div className="tile-label mb-1">{title}</div>
-      <table className="btst-table">
+      <div className="display mb-2 text-base text-foreground">{title}</div>
+      <div className="table-wide"><table className="btst-table">
         <thead><tr><th>Bucket</th><th>Trades</th><th>Volume</th><th>LP fee</th><th>Edge at trade</th><th>Marked 5m</th><th>Marked 1h</th><th>1h, bps of vol</th></tr></thead>
         <tbody>
           {keys.map((k) => {
@@ -36,7 +41,7 @@ function Split({ title, data }: { title: string; data: LpStats["by_session"] }) 
             );
           })}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }
@@ -46,23 +51,24 @@ export default async function LpPage({ searchParams }: { searchParams: Promise<{
   const list = await lpList();
   if (!sp.pool) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-12">
         <PageHeader title="Do LPs get rewarded?" kicker="Q3 · trade-level LP P&L">
           Every swap against a tokenized-stock pool is marked against the consensus fair value at the trade and 1 minute, 5 minutes and
           1 hour later. Fee income minus adverse selection, per pool, with a bootstrap confidence interval and a verdict (no verdict on
           fewer than 30 marked trades).
         </PageHeader>
-        <Tile title="Pools with trades (CoinGecko onchain)">
+        <Tile title="Pools with trades, by volume">
           {list.length ? (
-            <div className="overflow-x-auto">
+            <div className="table-frame">
               <table className="btst-table">
-                <thead><tr><th>Pool</th><th>Issuer</th><th>DEX</th><th>LP fee</th><th>Trades (marked)</th><th>Volume</th><th>Fees</th><th>Net marked 1h</th><th>bps of vol</th><th>Net APR on liq.</th><th>Verdict</th></tr></thead>
+                <thead><tr><th>Pool · issuer · DEX</th><th>LP fee</th><th>Trades (marked)</th><th>Volume</th><th>Fees</th><th>Net marked 1h</th><th>bps of vol</th><th>Net APR on liq.</th><th className="!text-left">Verdict</th></tr></thead>
                 <tbody>
                   {list.map((p) => (
                     <tr key={p.pool}>
-                      <td><Link href={`/lp?pool=${p.pool}`} className="hover:text-primary">{p.name}</Link></td>
-                      <td className="text-left text-muted-foreground">{p.issuer}</td>
-                      <td className="text-left text-muted-foreground">{p.dex}</td>
+                      <td>
+                        <Link href={`/lp?pool=${p.pool}`} prefetch={false} className="hover:text-primary hover:underline">{p.name}</Link>
+                        <div className="text-xs text-faint">{p.issuer} · {p.dex}</div>
+                      </td>
                       <td>{p.fee_lp != null ? `${(p.fee_lp * 100).toFixed(3)}%` : "–"}</td>
                       <td>{p.n_trades} ({p.n_marked})</td>
                       <td>{compactUsd(p.volume_usd)}</td>
@@ -90,22 +96,23 @@ export default async function LpPage({ searchParams }: { searchParams: Promise<{
     return { x: new Date(r.ts).toISOString(), fees: acc.fee, "marked 1h (net)": acc.mo_1h, "adverse selection": acc.mo_1h - acc.fee };
   });
   return (
-    <div className="space-y-6">
-      <PageHeader title={meta.name} kicker={`LP P&L · ${meta.dex} · ${shortAddr(meta.pool, 6)}`}>
+    <div className="space-y-12">
+      <PageHeader title={meta.name} kicker={`LP P&L · ${meta.dex}`}>
+        Pool <span className="num text-[0.85em] text-foreground">{shortAddr(meta.pool, 6)}</span> ·{" "}
         LP fee {meta.fee_lp != null ? `${(meta.fee_lp * 100).toFixed(3)}%` : "unknown"} of notional{meta.src ? ` (${meta.src})` : ""} ·
         liquidity {compactUsd(meta.reserve_usd)} · 24h volume {compactUsd(meta.vol_h24)} · {meta.tx_h24 ?? "–"} swaps/day ·{" "}
-        <Link className="text-primary" href={`/fill?mint=${meta.mint}`}>fill desk</Link>
+        <Link className="link" href={`/fill?mint=${meta.mint}`}>fill desk</Link>
       </PageHeader>
       {s && s.n_marked ? (
         <>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-            <Stat label="Verdict" value={<VerdictPill v={s.verdict} />} sub={`${s.n_marked} marked trades over ${s.hours.toFixed(0)} h`} />
+          <StatRow>
+            <Stat label="Verdict" value={<Verdict v={s.verdict} />} sub={`${s.n_marked} marked trades over ${s.hours.toFixed(0)} h`} />
             <Stat label="Fees earned" value={usd2(s.fee_usd)} sub={s.fee_apr_bps != null ? `${(s.fee_apr_bps / 100).toFixed(1)}% APR on liquidity` : "fee rate unknown"} />
             <Stat label="Adverse selection" value={usd2(s.mo_1h_usd != null && s.fee_usd != null ? s.mo_1h_usd - s.fee_usd : null)} sub="marked 1h minus fees" />
             <Stat label="Net LP P&L (1h)" value={usd2(s.mo_1h_usd)} sub={`90% CI ${usd2(s.ci_lo)} to ${usd2(s.ci_hi)}`} />
             <Stat label="Net APR on liquidity" value={s.net_apr_bps != null ? `${(s.net_apr_bps / 100).toFixed(1)}%` : "–"} sub={`avg liquidity ${compactUsd(s.avg_liq)}`} />
-          </div>
-          <Tile title="Cumulative LP P&L (USD)">
+          </StatRow>
+          <Tile title="Cumulative LP P&L, USD">
             <LpChart data={chart} />
             <Sources>
               Fees = notional × LP fee. Marked 1h = LP P&L of each swap against FV one hour later, fee included; adverse selection = marked − fees.
@@ -114,22 +121,22 @@ export default async function LpPage({ searchParams }: { searchParams: Promise<{
             </Sources>
           </Tile>
           <Tile title="Markout horizons">
-            <table className="btst-table">
+            <div className="table-wide max-w-xl"><table className="btst-table">
               <thead><tr><th>Horizon</th><th>LP P&L</th><th>bps of volume</th></tr></thead>
               <tbody>
                 {[["at the trade (spread + fee)", s.edge0_usd], ["+1 minute", s.mo_1m_usd], ["+5 minutes", s.mo_5m_usd], ["+1 hour", s.mo_1h_usd]].map(([l, v]) => (
                   <tr key={l as string}><td>{l as string}</td><td>{usd2(v as number)}</td><td>{bpsOf(v as number, s.volume_usd)?.toFixed(1) ?? "–"}</td></tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </Tile>
           <Tile title="Splits">
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="space-y-8">
               <Split title="By session" data={s.by_session} />
               <Split title="By trade size" data={s.by_size} />
             </div>
           </Tile>
-          <p className="text-xs text-faint">Window {new Date(s.first_ts).toUTCString()} → {new Date(s.last_ts).toUTCString()} · updated {ago(s.updated_at)}</p>
+          <p className="num text-xs text-faint">Window {new Date(s.first_ts).toUTCString()} → {new Date(s.last_ts).toUTCString()} · updated {ago(s.updated_at)}</p>
         </>
       ) : (
         <Empty>No trades marked yet for this pool: trades are marked once they are an hour old and the fair value is high-confidence.</Empty>

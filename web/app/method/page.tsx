@@ -1,5 +1,7 @@
 import { PageHeader, Tile } from "@/components/ui";
 
+export const dynamic = "force-dynamic";
+
 const CG = [
   ["/rwas/markets", "The universe: every tokenized RWA (stocks, ETFs, commodities, pre-IPO), ranked by tokenized 24h volume into tiers A / B / C"],
   ["/rwas/{id}?tokens=true&tokenized_market_data=true&perps_market_data=true", "Each RWA's tokens and Solana mints, issuer, tokenized market cap and volume, perp volume and OI"],
@@ -21,26 +23,26 @@ const SRC = [
 
 export default function Method() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-12">
       <PageHeader title="Method" kicker="Every formula, every source">
         Everything on this site is computed from public data by the open-source collector in this repository. Each number has a source and a
         timestamp; quotes are proven by signed receipts.
       </PageHeader>
 
       <Tile title="Powered by CoinGecko">
-        <p className="mb-3 text-sm text-muted-foreground">
+        <p className="mb-4 max-w-[80ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
           CoinGecko data drives the universe, the tiers, the pool and trade data behind every LP number, and the CEX perps that make the fair
           value independent of any one venue. Data provided by{" "}
-          <a className="text-primary hover:underline" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko</a>.
+          <a className="link" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko</a>.
         </p>
         <table className="btst-table">
           <thead><tr><th>Endpoint</th><th className="!text-left">What it drives</th></tr></thead>
-          <tbody>{CG.map(([e, w]) => <tr key={e}><td className="!font-mono text-xs">{e}</td><td className="whitespace-normal text-left">{w}</td></tr>)}</tbody>
+          <tbody>{CG.map(([e, w]) => <tr key={e}><td className="!static w-[45%] !whitespace-normal break-all !font-mono !text-xs">{e}</td><td className="whitespace-normal text-left">{w}</td></tr>)}</tbody>
         </table>
       </Tile>
 
       <Tile title="Fair value: a consensus that does not trust any single source">
-        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
+        <ol className="max-w-[80ch] list-decimal space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:font-mono marker:text-faint">
           <li>One price per independent source and minute (table below). Venues without a live two-sided book, or with stale timestamps, are dropped.</li>
           <li>Collision filter: a price outside [median ÷ 1.5, median × 1.5] is another asset sharing the ticker or a dead market.</li>
           <li>MAD filter: drop prices further than max(5 × 1.4826 × MAD, 50 bps) from the median of the survivors.</li>
@@ -48,15 +50,15 @@ export default function Method() {
           <li>Confidence: high with ≥ 3 survivors, low with 1–2. Costs in bps are only shown against a high-confidence FV ("unknown, never 0").</li>
           <li>Band = interquartile range of survivors (full range under 4), in bps of FV.</li>
         </ol>
-        <table className="btst-table mt-4">
+        <div className="table-wide mt-6"><table className="btst-table">
           <thead><tr><th>Source</th><th className="!text-left">Price used</th><th className="!text-left">Endpoint</th></tr></thead>
-          <tbody>{SRC.map(([a, b, c]) => <tr key={a}><td>{a}</td><td className="whitespace-normal text-left">{b}</td><td className="text-left text-muted-foreground">{c}</td></tr>)}</tbody>
-        </table>
+          <tbody>{SRC.map(([a, b, c]) => <tr key={a}><td className="!static min-w-[10rem] !whitespace-normal">{a}</td><td className="min-w-[14rem] whitespace-normal text-left">{b}</td><td className="text-left !font-mono !text-xs text-muted-foreground">{c}</td></tr>)}</tbody>
+        </table></div>
         <p className="mt-3 text-xs text-faint">Pyth Hermes equity feeds return 401 without a key, so the fair value does not depend on Pyth.</p>
       </Tile>
 
       <Tile title="Units: getting the token amount right">
-        <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+        <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:text-rule-strong">
           <li>Tokenized stocks are Token-2022 mints with a scaled-UI-amount extension. We read it onchain (getMultipleAccounts) every hour: UI amount = raw × multiplier ÷ 10^decimals, using the new multiplier once its effective time has passed. One UI token = one share.</li>
           <li>We never assume a multiplier of 1.0: a mint whose state is unknown gets no cost.</li>
           <li>CoinGecko onchain trade amounts and prices for these tokens are per raw (pre-scaled) unit: NVDAx (multiplier 1.0028) trades show +29 bps against FV before the correction and +1 bps after; MCDx (1.026) +279 bps before.</li>
@@ -66,7 +68,7 @@ export default function Method() {
       </Tile>
 
       <Tile title="Fill costs (Q1)">
-        <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+        <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:text-rule-strong">
           <li>Ladder: $1k / $25k / $100k / $250k, buy (USDC → token) and sell, every 10 minutes for tier A, hourly for B, twice a day for C (every Solana token in the CoinGecko RWA universe).</li>
           <li>Routes: Jupiter Metis (AMM aggregation), Jupiter Ultra (records the winning router: JupiterZ RFQ, Metis, OKX, …), Titan DART, Titan Gateway (when a key is set), Manifest order book (walked for the size).</li>
           <li>All-in price = USDC in or out ÷ UI tokens; cost = price ÷ FV − 1 for buys, 1 − price ÷ FV for sells, in bps.</li>
@@ -76,7 +78,7 @@ export default function Method() {
       </Tile>
 
       <Tile title="LP economics (Q3) and the screen (Q4)">
-        <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+        <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:text-rule-strong">
           <li>For each swap, dir = +1 if the trader bought the token. LP P&L marked at horizon h = dir × qty × (trade price − FV(t+h)) − notional × protocol fee share. h = 0 is spread + fee captured; the drift to h = 1 hour is adverse selection.</li>
           <li>Fees read onchain: Orca Whirlpool fee_rate and protocol share, Raydium CLMM AmmConfig trade/protocol/fund rates, Meteora DLMM base fee (base_factor × bin_step; the variable fee is excluded, so fees are a floor). Raydium AMM v4 and PumpSwap use their published fixed fees.</li>
           <li>Verdict: 90% bootstrap CI of the summed 1-hour markouts; rewarded if the CI is above 0, not rewarded if below, break-even otherwise; no verdict under 30 marked trades.</li>
@@ -86,7 +88,7 @@ export default function Method() {
       </Tile>
 
       <Tile title="Solana">
-        <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+        <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:text-rule-strong">
           <li>Wallet Standard connect (Phantom, Backpack, Solflare, …). The fill desk gets a Jupiter Ultra order for your wallet, prices it against FV, asks your wallet to sign, submits the signed bytes and stores a receipt with the executed amounts. Keys never leave the wallet.</li>
           <li>Onchain reads: Token-2022 scaled-UI multipliers for every mint; pool fee configs for Orca, Raydium CLMM and Meteora DLMM.</li>
           <li>Manifest (Solana CLOB) books for every universe market; Pacifica (Solana perp DEX) as a fair-value source and hedge venue.</li>

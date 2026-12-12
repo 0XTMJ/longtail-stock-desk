@@ -83,8 +83,8 @@ export function LiveQuote({ mint, side, size, symbol }: { mint: string; side: "b
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <button type="button" onClick={() => void fetchQuote()} disabled={busy !== null} className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:border-accent-line">
-          {busy === "quote" ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />} Refresh live quote
+        <button type="button" onClick={() => void fetchQuote()} disabled={busy !== null} className="flex items-center gap-1.5 rounded-sm border border-rule-strong px-2.5 py-1 text-xs text-muted-foreground hover:border-foreground hover:text-foreground">
+          {busy === "quote" ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} strokeWidth={1.5} />} Refresh live quote
         </button>
         {q ? (
           <span className="text-muted-foreground">
@@ -99,13 +99,13 @@ export function LiveQuote({ mint, side, size, symbol }: { mint: string; side: "b
           type="button"
           onClick={() => void sign()}
           disabled={!q?.transaction || busy !== null}
-          className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+          className="flex items-center gap-2 rounded-sm bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
-          {busy === "sign" ? <Loader2 size={14} className="animate-spin" /> : <PenLine size={14} />}
+          {busy === "sign" ? <Loader2 size={14} className="animate-spin" /> : <PenLine size={14} strokeWidth={1.5} />}
           Sign {side} {symbol} ${size.toLocaleString()} in your wallet
         </button>
       ) : (
-        <p className="text-xs text-muted-foreground">Connect a wallet to get an executable quote and sign it. Your wallet signs; this app never holds keys.</p>
+        <p className="text-sm text-muted-foreground">Connect a wallet (top right) to get an executable quote and sign it. Your wallet signs; this app never holds keys.</p>
       )}
       {msg ? <p className={`text-xs ${msg.tone === "good" ? "text-green" : "text-red"}`}>{msg.text}</p> : null}
     </div>

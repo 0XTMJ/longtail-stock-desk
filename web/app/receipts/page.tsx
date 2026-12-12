@@ -9,21 +9,21 @@ export const dynamic = "force-dynamic";
 export default async function Receipts() {
   const rows = await receipts();
   return (
-    <div className="space-y-6">
+    <div className="space-y-12">
       <PageHeader title="Receipts" kicker="Do the quotes hold?">
         Real swaps signed by a user&apos;s own wallet from the fill desk. Each one keeps the quote it was signed against, the executed amounts parsed
         from Jupiter&apos;s execution result, and the fair value at the time: quoted cost, realised cost and slippage, all in bps.
       </PageHeader>
-      <Tile title={`${rows.length} executions`}>
+      <Tile title={`${rows.length} ${rows.length === 1 ? "execution" : "executions"}`}>
         {rows.length ? (
-          <div className="overflow-x-auto">
+          <div className="table-wide">
             <table className="btst-table">
-              <thead><tr><th>When</th><th>Token</th><th>Side</th><th>Size</th><th>Router</th><th>FV</th><th>Quoted px</th><th>Filled px</th><th>Quoted cost</th><th>Realised cost</th><th>Slippage</th><th>Status</th><th>Tx</th></tr></thead>
+              <thead><tr><th>When</th><th>Token</th><th>Side</th><th>Size</th><th className="!text-left">Router</th><th>FV</th><th>Quoted px</th><th>Filled px</th><th>Quoted cost</th><th>Realised cost</th><th>Slippage</th><th className="!text-left">Status</th><th>Tx</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td>{ago(r.ts)}</td>
-                    <td><Link className="hover:text-primary" href={`/fill?mint=${r.mint}`}>{r.token_symbol ?? shortAddr(r.mint)}</Link></td>
+                    <td><Link prefetch={false} className="hover:text-primary hover:underline" href={`/fill?mint=${r.mint}`}>{r.token_symbol ?? shortAddr(r.mint)}</Link></td>
                     <td>{r.side}</td>
                     <td>${(r.size_usd ?? 0).toLocaleString()}</td>
                     <td className="text-left">{r.router}</td>
@@ -34,13 +34,13 @@ export default async function Receipts() {
                     <td>{r.actual_cost_bps?.toFixed(1) ?? "–"}</td>
                     <td>{r.slippage_bps?.toFixed(1) ?? "–"}</td>
                     <td className="text-left">{r.status === "Success" ? <Pill tone="good">filled</Pill> : <Pill tone="bad" title={r.error ?? ""}>{r.status}</Pill>}</td>
-                    <td>{r.signature ? <a className="text-primary" href={`https://solscan.io/tx/${r.signature}`} target="_blank" rel="noreferrer">{shortAddr(r.signature)}</a> : "–"}</td>
+                    <td>{r.signature ? <a className="link" href={`https://solscan.io/tx/${r.signature}`} target="_blank" rel="noreferrer">{shortAddr(r.signature)}</a> : "–"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : <Empty>No executions yet. Connect a wallet on the <Link className="text-primary" href="/fill">fill desk</Link> and sign a small swap.</Empty>}
+        ) : <Empty>No executions yet. Connect a wallet on the <Link className="link" href="/fill">fill desk</Link> and sign a small swap.</Empty>}
         <Sources>Costs against the consensus FV (positive = worse than FV); slippage = filled vs quoted price. The wallet signs; this app never holds keys.</Sources>
       </Tile>
     </div>

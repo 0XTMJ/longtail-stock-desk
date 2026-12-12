@@ -24,8 +24,8 @@ export function TokenSearch({ base = "/fill", placeholder = "Search any tokenize
   }, [qs]);
   return (
     <div className="relative w-full max-w-xl">
-      <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 focus-within:border-accent-line">
-        <Search size={15} className="text-faint" aria-hidden />
+      <div className="flex items-center gap-2 rounded-sm border border-rule-strong bg-card px-3 py-2 focus-within:border-foreground">
+        <Search size={15} strokeWidth={1.5} className="text-faint" aria-hidden />
         <input
           value={qs}
           onChange={(e) => {
@@ -35,16 +35,16 @@ export function TokenSearch({ base = "/fill", placeholder = "Search any tokenize
           onFocus={() => setOpen(true)}
           placeholder={placeholder}
           aria-label="Search tokens"
-          className="w-full bg-transparent text-sm outline-none placeholder:text-faint"
+          className="w-full bg-transparent text-sm outline-none placeholder:text-faint focus-visible:outline-none"
         />
       </div>
       {open && hits.length > 0 ? (
-        <ul className="absolute z-40 mt-1 max-h-96 w-full overflow-auto rounded-lg border border-border bg-popover p-1 shadow-lift">
+        <ul className="absolute z-40 mt-1 max-h-96 w-full overflow-auto rounded-sm border border-rule-strong bg-card py-1">
           {hits.map((h) => (
             <li key={h.mint}>
               <button
                 type="button"
-                className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-secondary"
+                className="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-sm hover:bg-secondary"
                 onClick={() => {
                   setOpen(false);
                   setQs("");
@@ -54,7 +54,7 @@ export function TokenSearch({ base = "/fill", placeholder = "Search any tokenize
                 <span>
                   <span className="font-medium">{h.symbol}</span> <span className="text-muted-foreground">{h.name}</span>
                 </span>
-                <span className="shrink-0 text-[11px] text-faint">
+                <span className="shrink-0 text-xs text-faint">
                   {h.issuer} · tier {h.tier}
                 </span>
               </button>

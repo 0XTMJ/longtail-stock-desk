@@ -1,8 +1,7 @@
 /**
- * BasisPoint Solana — light-first theme.
- * Token names match BasisPoint packages/theme; values are a brighter, airier
- * take on the brand: white tiles on a cool off-white page, BasisPoint cyan
- * as the action colour, and the Solana gradient used sparingly as signature.
+ * Long-Tail Stock Desk: light paper theme (plans/design-direction.md).
+ * Institutional research, not a SaaS dashboard: hairline rules instead of boxes, three type families with one job each,
+ * ink-blue accent, green/red only for better/worse than fair value.
  */
 @tailwind base;
 @tailwind components;
@@ -10,125 +9,55 @@
 
 @layer base {
   :root {
-    --background: 220 20% 97%; /* #F6F7F9 */
-    --foreground: 220 48% 6%; /* #0B1220 */
+    /* paper #FAF8F4 · surface #FFFFFF · ink #16181D · ink-2 #4A4F57 · ink-3 #8A8F98 · rule #E4E0D8 · rule-strong #C9C4BA */
+    --background: 40 38% 97%;
+    --foreground: 223 14% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 220 48% 6%;
+    --card-foreground: 223 14% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 220 48% 6%;
-    /* Text-bearing colours are tuned for WCAG AA (≥ 4.5:1) on white, on the
-       page background and on their own 8–15 % tints (badges, chips, active
-       segments). Lighthouse a11y on /kitchen-sink checks this. */
-    --primary: 192 92% 28%; /* #066E88 BasisPoint cyan, deepened for AA text */
+    --popover-foreground: 223 14% 10%;
+    --primary: 227 73% 42%; /* ink blue #1D3FBB */
     --primary-foreground: 0 0% 100%;
-    --secondary: 220 20% 96%;
-    --secondary-foreground: 220 48% 6%;
-    --muted: 220 20% 96%;
-    --muted-foreground: 218 15% 35%;
-    --accent: 192 92% 28%;
+    --secondary: 40 26% 93%; /* hover wash */
+    --secondary-foreground: 223 14% 10%;
+    --muted: 40 26% 93%;
+    --muted-foreground: 217 8% 32%; /* ink-2 */
+    --accent: 227 73% 42%;
     --accent-foreground: 0 0% 100%;
-    --destructive: 358 65% 47%; /* #C62A2F */
+    --destructive: 4 77% 40%;
     --destructive-foreground: 0 0% 100%;
-    --border: 220 17% 91%; /* #E4E7EC */
-    --input: 220 17% 91%;
-    --ring: 192 91% 36%; /* #0891B2: focus ring, ≥ 3:1 on white */
-    --radius: 0.625rem;
+    --border: 40 18% 87%; /* rule */
+    --input: 40 12% 76%; /* rule-strong */
+    --ring: 227 73% 42%;
+    --radius: 3px;
 
-    --chart-positive: 163 94% 24%; /* #047857 */
-    --chart-negative: 358 65% 47%; /* #C62A2F */
-    --chart-neutral: 218 15% 35%;
-    /* Series palette (CHART_PALETTE in src/ui/lib/chart-format.ts). Venue series
-       use the venue's own colour first; these cover everything else. */
-    --chart-1: 192 91% 36%; /* cyan */
-    --chart-2: 266 100% 64%; /* Solana purple #9945FF */
-    --chart-3: 156 80% 36%; /* Solana green, deepened for white tiles */
-    --chart-4: 38 92% 50%; /* amber */
-    --chart-5: 199 89% 48%; /* sky */
-    --chart-6: 346 77% 55%; /* rose */
-    --chart-7: 173 80% 34%; /* teal */
-    --chart-8: 218 12% 62%; /* neutral */
-    --chart-watermark-opacity: 0.05;
+    --chart-positive: 155 78% 27%;
+    --chart-negative: 4 77% 40%;
+    --chart-neutral: 219 6% 57%;
+    --chart-1: 227 73% 42%;
+    --chart-2: 217 8% 32%;
+    --chart-3: 219 6% 57%;
+    --chart-4: 36 100% 35%;
+    --chart-5: 205 39% 39%;
+    --chart-6: 265 30% 50%;
+    --chart-7: 182 19% 46%;
+    --chart-8: 40 4% 54%;
 
-    --faint: #5f6b7d;
-    --accent-fade: rgba(8, 145, 178, 0.08);
-    --accent-line: rgba(8, 145, 178, 0.28);
-    --green: #047857;
-    --green-bg: rgba(4, 120, 87, 0.09);
-    --red: #c62a2f;
-    --red-bg: rgba(198, 42, 47, 0.08);
-    --warn: #b7791f;
-    --warn-bg: rgba(245, 158, 11, 0.12);
-    --hero-grad: radial-gradient(120% 150% at 0% 0%, var(--accent-fade) 0%, transparent 52%);
-    /* Fixed dark plate behind venue/brand marks (same in both themes). */
-    --plate-bg: #15161a;
-    --plate-border: rgba(255, 255, 255, 0.1);
-
-    /* Solana signature — use sparingly (hero figure, active nav, chart fills) */
-    --sol-purple: #9945ff;
-    --sol-green: #14f195;
-    --sol-teal: #19d3c5;
-    --sol-grad: linear-gradient(100deg, #9945ff 0%, #5b8cff 48%, #14f195 100%);
-    --sol-grad-soft: linear-gradient(
-      120deg,
-      rgba(153, 69, 255, 0.07) 0%,
-      rgba(20, 241, 149, 0.06) 100%
-    );
-
-    /* One typeface for everything (text and numbers); hierarchy comes from size and weight. */
-    --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
-    --font-mono: "Helvetica Neue", Helvetica, Arial, sans-serif;
-
-    --tile-radius: 16px;
-    --tile-pad: 20px;
-    --grid-gap: 16px;
-  }
-
-  /* Optional dark variant (BasisPoint main-app palette). */
-  .dark {
-    --background: 240 10% 4%;
-    --foreground: 240 9% 96%;
-    --card: 240 9% 7%;
-    --card-foreground: 240 9% 96%;
-    --popover: 240 9% 7%;
-    --popover-foreground: 240 9% 96%;
-    --primary: 188 86% 53%;
-    --primary-foreground: 192 90% 8%;
-    --secondary: 240 8% 10%;
-    --secondary-foreground: 240 9% 96%;
-    --muted: 240 8% 10%;
-    --muted-foreground: 240 8% 83%;
-    --accent: 188 86% 53%;
-    --accent-foreground: 192 90% 8%;
-    --destructive: 0 91% 71%;
-    --ring: 188 86% 53%;
-    --border: 240 7% 16%;
-    --input: 240 7% 16%;
-    --chart-positive: 158 64% 52%;
-    --chart-negative: 0 91% 71%;
-    --chart-neutral: 240 8% 70%;
-    --chart-1: 188 86% 53%;
-    --chart-2: 266 100% 70%;
-    --chart-3: 153 88% 51%;
-    --chart-4: 38 92% 56%;
-    --chart-5: 199 89% 60%;
-    --chart-6: 346 85% 66%;
-    --chart-7: 173 70% 50%;
-    --chart-8: 240 6% 60%;
-    --chart-watermark-opacity: 0.07;
-    --faint: #adadba;
-    --accent-fade: rgba(34, 211, 238, 0.11);
-    --accent-line: rgba(34, 211, 238, 0.35);
-    --green: #34d399;
-    --green-bg: rgba(52, 211, 153, 0.13);
-    --red: #f87171;
-    --red-bg: rgba(248, 113, 113, 0.13);
-    --warn: #fbbf24;
-    --warn-bg: rgba(251, 191, 36, 0.14);
-    --sol-grad-soft: linear-gradient(
-      120deg,
-      rgba(153, 69, 255, 0.14) 0%,
-      rgba(20, 241, 149, 0.08) 100%
-    );
+    --ink: #16181d;
+    --ink-2: #4a4f57;
+    --ink-3: #8a8f98;
+    --rule: #e4e0d8;
+    --rule-strong: #c9c4ba;
+    --paper: #faf8f4;
+    --faint: #6a6f78; /* caption text: 4.7:1 on paper */
+    --accent-fade: rgba(29, 63, 187, 0.06);
+    --accent-line: rgba(29, 63, 187, 0.4);
+    --green: #0f7b4d;
+    --green-bg: rgba(15, 123, 77, 0.08);
+    --red: #b42318;
+    --red-bg: rgba(180, 35, 24, 0.07);
+    --warn: #b26b00;
+    --warn-bg: rgba(178, 107, 0, 0.08);
   }
 
   * {
@@ -136,121 +65,161 @@
   }
   html {
     color-scheme: light;
-  }
-  html.dark {
-    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    font-feature-settings: "kern" 1;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), Georgia, serif;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+  a {
+    text-underline-offset: 3px;
   }
   :focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
+  ::selection {
+    background: rgba(29, 63, 187, 0.14);
+  }
 }
 
 @layer components {
+  /* Sections are separated by a hairline and a heading, never boxed. */
   .tile {
-    @apply rounded-tile border bg-card shadow-tile;
-    padding: var(--tile-pad);
+    border-top: 1px solid var(--rule-strong);
+    padding-top: 1rem;
   }
+  /* Small label: Plex Sans, used above sub-tables and quiet stats. */
   .tile-label {
-    @apply text-[11px] font-bold uppercase tracking-[0.08em] text-faint;
+    @apply text-xs font-medium text-muted-foreground;
+    letter-spacing: 0.01em;
+  }
+  .kicker {
+    @apply font-sans text-xs font-medium uppercase text-muted-foreground;
+    letter-spacing: 0.06em;
   }
   .num {
-    @apply font-mono tabular-nums;
-    font-feature-settings: "tnum" 1, "lnum" 1;
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "zero" 0;
+    letter-spacing: -0.01em;
   }
-  .sol-text {
-    background-image: var(--sol-grad);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+  .display {
+    font-family: var(--font-display), Georgia, serif;
+    font-weight: 400;
+    font-optical-sizing: auto;
+    letter-spacing: -0.02em;
+  }
+  .prose-body {
+    max-width: 68ch;
+  }
+  .link {
+    @apply text-primary underline decoration-[color:var(--accent-line)] hover:decoration-primary;
+  }
+  .dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    flex: none;
+  }
+  /* Venue swatch: a short bar, so it reads as a category, not a status. */
+  .swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 1px;
+    flex: none;
   }
 }
 
-/* ── Gradient rules ───────────────────────────────────────────────────────────
-   The Solana gradient is a signature, not decoration. Allowed on:
-   1. the hero equity figure (.sol-text),
-   2. chart fills (AreaChart's gradient, via --sol-purple/--sol-green stops),
-   plus the brand mark's thin underline. Nowhere else. The active rail item
-   is a filled primary pill instead. */
-
-/* ── Vendored from BasisPoint packages/theme (used by src/ui) ─────────────── */
-@keyframes tileIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.tile-in {
-  animation: tileIn 0.4s ease both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .tile-in,
-  .skeleton {
-    animation: none;
-  }
-}
-/* Radial accent wash for hero surfaces. */
-.hero-grad::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--hero-grad);
-  pointer-events: none;
-}
-
-/* Dense table */
+@layer components {
+/* ── Tables: horizontal hairlines only, mono right-aligned figures, sticky header, pinned first column ── */
 .btst-table {
-  font-size: 13px;
-  border-collapse: collapse;
+  font-size: 0.875rem;
+  border-collapse: separate;
+  border-spacing: 0;
   width: 100%;
 }
-.btst-table th,
-.btst-table td {
-  padding: 7px 10px;
+.btst-table :where(th),
+.btst-table :where(td) {
+  padding: 7px 12px;
   text-align: right;
-  border-bottom: 1px solid hsl(var(--border));
+  border-bottom: 1px solid var(--rule);
   white-space: nowrap;
+  vertical-align: baseline;
+}
+.btst-table :where(th:first-child),
+.btst-table :where(td:first-child) {
+  padding-left: 0;
+}
+.btst-table :where(th:last-child),
+.btst-table :where(td:last-child) {
+  padding-right: 0;
+}
+.btst-table :where(td) {
+  font-family: var(--font-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
+  font-size: 0.8125rem;
+  letter-spacing: -0.01em;
 }
-.btst-table td {
-  font-family: var(--font-mono);
-  font-feature-settings: "tnum" 1, "lnum" 1;
+/* Text cells (names, issuers, reasons) are set in Plex Sans. */
+.btst-table :where(td:first-child),
+.btst-table :where(td.text-left),
+.btst-table :where(td.txt) {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 0.875rem;
+  letter-spacing: 0;
 }
-.btst-table th {
-  background-color: hsl(var(--card));
-  color: hsl(var(--muted-foreground));
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+.btst-table :where(th) {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  border-bottom: 1px solid var(--rule-strong);
+  background-color: var(--paper);
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
-/* Sort buttons inside headers: buttons don't inherit text-transform. */
-.btst-table th button {
-  text-transform: inherit;
-  letter-spacing: inherit;
+.btst-table :where(th button) {
   font-weight: inherit;
 }
-.btst-table th:first-child,
-.btst-table td:first-child {
+.btst-table :where(th:first-child),
+.btst-table :where(td:first-child) {
   text-align: left;
   position: sticky;
   left: 0;
-  background-color: hsl(var(--card));
+  background-color: var(--paper);
   z-index: 1;
 }
-.btst-table tr:hover td,
-.btst-table tr:hover td:first-child {
-  background-color: hsl(var(--secondary));
+.btst-table :where(th:first-child) {
+  z-index: 3;
 }
-.btst-table tbody tr:last-child td {
-  border-bottom: 0;
+.btst-table :where(tbody tr:hover td) {
+  background-color: #f3f0e9;
+}
+.btst-table :where(tbody tr:last-child td) {
+  border-bottom: 1px solid var(--rule-strong);
+}
+/* Long tables scroll inside their own frame, so the header stays visible. */
+.table-frame {
+  overflow: auto;
+  max-height: min(72vh, 760px);
+}
+.table-wide {
+  overflow-x: auto;
+}
 }
 
 /* CSS-only hover tooltips (<Tip>) */
@@ -265,17 +234,13 @@
   width: max-content;
   max-width: 16rem;
   padding: 0.375rem 0.5rem;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius);
-  background: hsl(var(--popover));
-  color: hsl(var(--popover-foreground));
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: #fff;
+  color: var(--ink);
   font-size: 0.75rem;
-  font-weight: 400;
   line-height: 1rem;
-  letter-spacing: normal;
-  text-transform: none;
   white-space: normal;
-  box-shadow: 0 8px 24px -8px rgb(16 24 40 / 0.18);
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.12s ease;
@@ -297,61 +262,14 @@
   left: 50%;
   transform: translateX(-50%);
 }
-.tooltip-left {
-  right: calc(100% + 6px);
-  top: 50%;
-  transform: translateY(-50%);
-}
-.tooltip-right {
-  left: calc(100% + 6px);
-  top: 50%;
-  transform: translateY(-50%);
-}
-.tooltip-content.tooltip-narrow {
-  max-width: 12rem;
-}
-.tooltip-top.tooltip-align-start,
-.tooltip-bottom.tooltip-align-start {
-  left: 0;
-  right: auto;
-  transform: none;
-}
-.tooltip-top.tooltip-align-end,
-.tooltip-bottom.tooltip-align-end {
-  left: auto;
-  right: 0;
-  transform: none;
-}
 
-/* Skeleton shimmer */
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    hsl(var(--muted)) 0%,
-    hsl(var(--border)) 50%,
-    hsl(var(--muted)) 100%
-  );
+  background: linear-gradient(90deg, var(--rule) 0%, #efebe3 50%, var(--rule) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
 }
-
-/* Native <dialog> used for modals and the mobile drawer */
-dialog::backdrop {
-  background: rgb(11 18 32 / 0.35);
-  backdrop-filter: blur(2px);
-}
-dialog.sheet-left {
-  margin: 0;
-  height: 100dvh;
-  max-height: 100dvh;
-  width: min(18rem, 86vw);
-  animation: sheetIn 0.18s ease-out;
-}
-@keyframes sheetIn {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: none;
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
   }
 }

@@ -1,16 +1,12 @@
 /**
- * Tailwind preset — token names ported from BasisPoint packages/theme so
- * components move between the two apps unchanged. Values live in
- * src/theme/globals.css (light-first here; `.dark` is the optional variant).
- * Never hard-code hex in components: use these token-backed colours.
+ * Tailwind preset: token-backed colours (values in src/theme/globals.css) and the three type families
+ * (src/theme/fonts.ts). Never hard-code hex in components, except the fixed venue palette in src/lib/venues.ts.
  */
 import type { Config } from "tailwindcss";
 
-// `<alpha-value>` so opacity modifiers (`bg-primary/15`) work on every token.
 const hsl = (v: string) => `hsl(var(--${v}) / <alpha-value>)`;
 
 const preset: Partial<Config> = {
-  darkMode: ["class"],
   theme: {
     extend: {
       colors: {
@@ -30,15 +26,12 @@ const preset: Partial<Config> = {
           positive: hsl("chart-positive"),
           negative: hsl("chart-negative"),
           neutral: hsl("chart-neutral"),
-          1: hsl("chart-1"),
-          2: hsl("chart-2"),
-          3: hsl("chart-3"),
-          4: hsl("chart-4"),
-          5: hsl("chart-5"),
-          6: hsl("chart-6"),
-          7: hsl("chart-7"),
-          8: hsl("chart-8"),
+          1: hsl("chart-1"), 2: hsl("chart-2"), 3: hsl("chart-3"), 4: hsl("chart-4"),
+          5: hsl("chart-5"), 6: hsl("chart-6"), 7: hsl("chart-7"), 8: hsl("chart-8"),
         },
+        ink: { DEFAULT: "var(--ink)", 2: "var(--ink-2)", 3: "var(--ink-3)" },
+        rule: { DEFAULT: "var(--rule)", strong: "var(--rule-strong)" },
+        paper: "var(--paper)",
         "accent-fade": "var(--accent-fade)",
         "accent-line": "var(--accent-line)",
         green: "var(--green)",
@@ -48,26 +41,24 @@ const preset: Partial<Config> = {
         faint: "var(--faint)",
         warn: "var(--warn)",
         "warn-bg": "var(--warn-bg)",
-        sol: { purple: "var(--sol-purple)", green: "var(--sol-green)", teal: "var(--sol-teal)" },
-      },
-      backgroundImage: {
-        "sol-grad": "var(--sol-grad)",
-        "sol-grad-soft": "var(--sol-grad-soft)",
       },
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
-        tile: "var(--tile-radius)",
+        lg: "4px",
+        md: "3px",
+        sm: "2px",
+        tile: "0px",
       },
       fontFamily: {
-        sans: ["Helvetica Neue", "Helvetica", "Arial", "sans-serif"],
-        // One typeface throughout: numbers use the same family with tabular figures (`.num`).
-        mono: ["Helvetica Neue", "Helvetica", "Arial", "sans-serif"],
+        display: ["var(--font-display)", "Georgia", "serif"],
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       boxShadow: {
-        tile: "0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06)",
-        lift: "0 8px 24px -8px rgb(16 24 40 / 0.12)",
+        tile: "none",
+        lift: "none",
+      },
+      maxWidth: {
+        page: "1200px",
       },
       keyframes: {
         shimmer: { "0%": { backgroundPosition: "-200% 0" }, "100%": { backgroundPosition: "200% 0" } },
