@@ -2,6 +2,7 @@
 
 Recording: 1440×900 browser, the site's default light theme, wallet extension installed with ~$20 USDC for the live fill.
 Record on a weekday in US market hours (Mon 14 or Tue 15 Dec): JupiterZ RFQ quotes about six times as many names as at weekends.
+In the same session, retake the README screenshots with `node scripts/screenshots.mjs` and paste the headline line it prints under the desktop row, so the README, the screenshots and the video show the same numbers.
 Numbers in [brackets] are read off the live site on the day; do not script them in advance.
 
 ## 0:00–0:15 · The question

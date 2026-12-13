@@ -85,6 +85,13 @@ Tests (fair-value consensus, sessions, CEX folding, LP markout signs, verdicts, 
 python -m pytest -q tests
 ```
 
+README screenshots (headless Chrome, Node 22, no dependencies): writes the seven images into `docs/screenshots/` and prints the matching headline line for this README. It retakes the overview pair if the live headline ticks between the desktop and phone captures.
+
+```bash
+node scripts/screenshots.mjs                                   # live site
+node scripts/screenshots.mjs http://127.0.0.1:3071 /tmp/shots  # a local stack, elsewhere
+```
+
 ## Architecture
 
 ```
@@ -101,6 +108,7 @@ collector/ (Python asyncio, one process, append-only Postgres)
 web/ (Next.js 15, server components reading Postgres; wallet-standard client)
   /  /fill  /consistency  /lp  /screen  /receipts  /method   api/tokens  api/ultra/order  api/ultra/execute
 migrations/          SQL schema, applied on collector start
+scripts/             deploy.sh (rsync + compose on the server), screenshots.mjs (README images)
 ```
 
 ## What's new since 1 Dec
