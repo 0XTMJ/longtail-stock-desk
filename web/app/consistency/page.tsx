@@ -139,7 +139,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
                 // FV is never shown as a gap in bps.
                 const inBand = (p: number | null) => p != null && g.fv != null && p / g.fv >= 0.5 && p / g.fv <= 2;
                 const fvOk = g.fv != null && g.fv_conf === "high";
-                const ur = g.unit_ratio && g.unit_ratio > 0 ? g.unit_ratio : unitRatio(g.jup_px, g.fv);
+                const ur = g.unit_ratio && g.unit_ratio > 0 ? g.unit_ratio : unitRatio(g.jup_px, g.fv, g.issuer_name);
                 const unitsKnown = ur != null;
                 const jup = g.jup_px && ur ? g.jup_px / ur : null;
                 const raw = g.buy_px && g.sell_px ? (g.buy_px + g.sell_px) / 2 : null;
@@ -149,7 +149,8 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
                 const jg = jup && fvOk && inBand(jup) ? (jup / g.fv! - 1) * 1e4 : null;
                 const status = !fvOk ? (raw || g.jup_px ? "FV not high-confidence" : null)
                   : !unitsKnown && (raw || g.jup_px) ? "units differ"
-                  : raw && !midOk ? "no clean quote" : null;
+                  : raw && !midOk ? "no clean quote"
+                  : !raw && jup && !inBand(jup) ? "no market" : null;
                 return (
                   <tr key={g.mint}>
                     <td><Link prefetch={false} className="hover:text-primary hover:underline" href={`/fill?mint=${g.mint}&size=1000`}>{g.token_symbol}</Link></td>
@@ -170,7 +171,8 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
           Executable mid = average of the best $1k buy and best $1k sell price across all quoted routes in the latest 15 minutes. A gap is only an opportunity if the buy cost on the cheap token plus
           the sell cost on the rich one is smaller than the gap. Prices are per share (per troy ounce for gram-gold tokens), using the token-to-share
           ratio checked against Jupiter&apos;s price. Gaps are only scored against a high-confidence FV, and a best buy or best sell below 0.5× or above 2× FV is never
-          shown as a gap: “no clean quote” means no route has real depth at $1k; “units differ” means the token&apos;s units couldn&apos;t be matched to a share.
+          shown as a gap: “no clean quote” means no route has real depth at $1k; “no market” means there is no route and Jupiter&apos;s price comes from an
+          empty pool; “units differ” means the token&apos;s units couldn&apos;t be matched to a share.
         </Sources>
       </Tile>
 

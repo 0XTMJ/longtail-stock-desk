@@ -115,15 +115,22 @@ async def _fv_minute(pool, m, sym2u: dict[str, list[str]], upsert: bool) -> int:
     return await insert_many(pool, "fv", cols, rows, on_conflict=conflict)
 
 
-def unit_ratio(ui_price: float | None, fv: float | None) -> float | None:
-    """UI tokens per share, verified against FV: 1.0 for share tokens, 1/31.1 for gram-of-gold tokens, else unknown."""
-    if not ui_price or not fv:
-        return None
-    r = ui_price / fv
-    if 0.85 <= r <= 1.15:
+# Issuers whose Solana tokens are one share per UI token by design (after the Token-2022 scaled-UI multiplier).
+SHARE_ISSUERS = {"xStocks", "Ondo Finance", "Backpack Securities"}
+
+
+def unit_ratio(ui_price: float | None, fv: float | None, issuer: str | None = None) -> float | None:
+    """UI tokens per share: verified against FV with Jupiter's price (1.0 for share tokens, 1/31.1 for gram-of-gold
+    tokens); when Jupiter's price can't confirm it (a stale price from an empty pool), 1.0 for issuers whose tokens
+    are 1:1 by design; else unknown."""
+    if ui_price and fv:
+        r = ui_price / fv
+        if 0.85 <= r <= 1.15:
+            return 1.0
+        if 0.85 <= r * GRAM_PER_OZ <= 1.15:
+            return 1 / GRAM_PER_OZ
+    if fv and issuer in SHARE_ISSUERS:
         return 1.0
-    if 0.85 <= r * GRAM_PER_OZ <= 1.15:
-        return 1 / GRAM_PER_OZ
     return None
 
 
@@ -153,7 +160,7 @@ async def task_quote_costs(pool, batch: int = 20000) -> tuple[int, dict]:
     for r in rows:
         ok = r["error"] is None and r["out_amount"] is not None
         usd = qty = px = cost = cost_x = None
-        ratio = unit_ratio(r["ui_price"], r["fv"])
+        ratio = unit_ratio(r["ui_price"], r["fv"], r["issuer"])
         if ok and r["decimals"] is not None and r["effective_mult"]:
             scale = r["effective_mult"] / 10 ** r["decimals"]
             if r["side"] == "buy":

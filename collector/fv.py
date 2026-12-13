@@ -40,8 +40,16 @@ ALIASES: dict[str, set[str]] = {
 }
 
 
+# Stock tickers that every perp venue uses for a commodity (CL = WTI crude, BZ = Brent, NG = natural gas, HG = copper,
+# SI = silver, GC = gold, PL = platinum, PA = palladium). A venue market with the bare ticker is never the stock
+# (Colgate-Palmolive, Kanzhun, Planet Labs...), so these underlyings take no venue sources and get no FV.
+COMMODITY_TICKERS = {"CL", "BZ", "NG", "HG", "SI", "GC", "PL", "PA"}
+
+
 def venue_symbols(underlying: str) -> set[str]:
     u = (underlying or "").upper()
+    if u in COMMODITY_TICKERS:
+        return set(ALIASES.get(u, set()))
     return {u, u.replace(".", ""), u.replace(".", "-")} | ALIASES.get(u, set())
 
 
