@@ -356,7 +356,39 @@ export type LpStats = {
   net_apr_bps: number | null; verdict: string; first_ts: string; last_ts: string; updated_at: string;
   by_session: Record<string, { n: number; volume: number; fee: number; edge0: number; mo_5m: number; mo_1h: number }> | null;
   by_size: Record<string, { n: number; volume: number; fee: number; edge0: number; mo_5m: number; mo_1h: number }> | null;
+  by_day: Record<string, { n: number; volume: number; fee: number; edge0: number; mo_5m: number; mo_1h: number }> | null;
 };
+
+/** Days (UTC) with at least `min` marked trades, and how many of them the pool's LPs ended ahead (net 1h markout > 0). */
+export function daysAhead(s: Pick<LpStats, "by_day">, min = 10): { ahead: number; days: number } {
+  const ds = Object.values(s.by_day ?? {}).filter((d) => d.n >= min);
+  return { ahead: ds.filter((d) => d.mo_1h > 0).length, days: ds.length };
+}
+
+export type LpVsHold = {
+  t0: string; t1: string; b0: number; b1: number; q0: number; q1: number; liq: number | null; vol: number | null; mo: number | null;
+  n: number; fee_lp: number | null;
+};
+
+/** Inputs for "LP vs holding" on one pool: CoinGecko pool snapshots (USD prices of both tokens) at the start and end of the
+ * marked-trade window, average liquidity between them, and the marked trades in between. */
+export async function lpVsHold(pool: string): Promise<LpVsHold | null> {
+  return q1<LpVsHold>(
+    `with w as (select min(ts) t0, max(ts) t1 from trade_markouts where pool = $1 and fv0 is not null),
+          s0 as (select p.ts, p.base_price_usd b, p.quote_price_usd q from pools p, w
+                 where p.pool = $1 and p.ts >= w.t0 and p.base_price_usd > 0 and p.quote_price_usd > 0 order by p.ts limit 1),
+          s1 as (select p.ts, p.base_price_usd b, p.quote_price_usd q from pools p, w
+                 where p.pool = $1 and p.ts <= w.t1 and p.base_price_usd > 0 and p.quote_price_usd > 0 order by p.ts desc limit 1)
+     select s0.ts t0, s1.ts t1, s0.b b0, s1.b b1, s0.q q0, s1.q q1,
+            (select avg(reserve_usd) from pools p where p.pool = $1 and p.ts between s0.ts and s1.ts) liq,
+            (select sum(notional_usd) from trade_markouts m where m.pool = $1 and m.fv0 is not null and m.ts >= s0.ts and m.ts < s1.ts) vol,
+            (select sum(mo_1h_usd) from trade_markouts m where m.pool = $1 and m.fv0 is not null and m.ts >= s0.ts and m.ts < s1.ts) mo,
+            (select count(*)::int from trade_markouts m where m.pool = $1 and m.fv0 is not null and m.ts >= s0.ts and m.ts < s1.ts) n,
+            (select fee_lp from pool_fees where pool = $1) fee_lp
+     from s0, s1 where s1.ts > s0.ts + interval '12 hours'`,
+    [pool],
+  );
+}
 
 /** Venues with no LP behind the price (bonding curves, order books, proprietary market makers): same list as the screen in
  * collector/derive.py. Their markouts still exist per pool, but they are not "LPs" and stay out of every LP count. */
@@ -419,9 +451,10 @@ export async function lpPool(pool: string): Promise<LpStats | null> {
 
 export async function poolMeta(pool: string) {
   return q1<{ pool: string; mint: string; dex: string; name: string; reserve_usd: number | null; vol_h24: number | null; tx_h24: number | null;
-              fee_total: number | null; fee_lp: number | null; src: string | null; ts: string }>(
-    `select p.pool, p.mint, p.dex, p.name, p.reserve_usd, p.vol_h24, p.tx_h24, pf.fee_total, pf.fee_lp, pf.src, p.ts
-     from pools p left join pool_fees pf on pf.pool = p.pool where p.pool = $1 order by p.ts desc limit 1`,
+              fee_total: number | null; fee_lp: number | null; src: string | null; ts: string; vol_flag: string | null }>(
+    `select p.pool, p.mint, p.dex, p.name, p.reserve_usd, p.vol_h24, p.tx_h24, pf.fee_total, pf.fee_lp, pf.src, p.ts, sc.vol_flag
+     from pools p left join pool_fees pf on pf.pool = p.pool left join lp_screen sc on sc.pool = p.pool
+     where p.pool = $1 order by p.ts desc limit 1`,
     [pool],
   );
 }

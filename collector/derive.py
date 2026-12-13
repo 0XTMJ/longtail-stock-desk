@@ -313,9 +313,10 @@ async def task_lp_stats(pool) -> tuple[int, dict]:
         fee_of = (lambda t: t[3] * m[6]) if fee_known else (lambda t: t[4] or 0.0)  # noqa: E731
         mo1h = [t[8] for t in marked]
         ci = L.bootstrap_ci(mo1h) if len(mo1h) >= 2 else None
-        sess, size = {}, {}
+        sess, size, day = {}, {}, {}
         for t in marked:
-            for key, dct in ((t[2], sess), (next(b[2] for b in SIZE_BUCKETS if b[0] <= t[3] < b[1]), size)):
+            for key, dct in ((t[2], sess), (next(b[2] for b in SIZE_BUCKETS if b[0] <= t[3] < b[1]), size),
+                             (t[1].astimezone(dt.timezone.utc).date().isoformat(), day)):
                 a = dct.setdefault(key, {"n": 0, "volume": 0.0, "fee": 0.0, "edge0": 0.0, "mo_5m": 0.0, "mo_1h": 0.0})
                 a["n"] += 1
                 a["volume"] += t[3]
@@ -330,10 +331,10 @@ async def task_lp_stats(pool) -> tuple[int, dict]:
                     s(marked, 6), s(marked, 7), net, ci[0] if ci else None, ci[1] if ci else None, al, hours,
                     L.annualised_bps(fee_usd, al, hours) if fee_usd is not None else None,
                     L.annualised_bps(net, al, hours) if marked else None,
-                    L.verdict(len(marked), ci), j(sess), j(size), first, last])
+                    L.verdict(len(marked), ci), j(sess), j(size), j(day), first, last])
     cols = ["pool", "mint", "underlying", "token_symbol", "issuer", "dex", "name", "n_trades", "n_marked", "volume_usd", "fee_lp",
             "fee_src", "fee_usd", "edge0_usd", "mo_1m_usd", "mo_5m_usd", "mo_1h_usd", "ci_lo", "ci_hi", "avg_liq", "hours",
-            "fee_apr_bps", "net_apr_bps", "verdict", "by_session", "by_size", "first_ts", "last_ts"]
+            "fee_apr_bps", "net_apr_bps", "verdict", "by_session", "by_size", "by_day", "first_ts", "last_ts"]
     upd = ", ".join(f"{c}=excluded.{c}" for c in cols[1:]) + ", updated_at=now()"
     n = await insert_many(pool, "lp_stats", cols, out, on_conflict=f"on conflict (pool) do update set {upd}")
     n2 = await _screen(pool)
