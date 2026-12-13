@@ -51,7 +51,7 @@ Client: [`common/coingecko.py`](common/coingecko.py) (Pro key → `pro-api`; wit
 
 - **Wallet signing.** Wallet Standard connect (Phantom, Backpack, Solflare, …). `/fill` requests a Jupiter Ultra order for the connected wallet, prices it against the fair value, asks the wallet to **sign** the transaction, submits the signed bytes and stores a receipt (quoted vs executed amounts vs FV). Keys never leave the wallet.
 - **Onchain reads.** Token-2022 **scaled-UI-amount multipliers** for every mint (`getMultipleAccounts`, jsonParsed), using the new multiplier once its effective timestamp passes; pool **fee configs decoded from account data** for Orca Whirlpool, Raydium CLMM (via `AmmConfig`) and Meteora DLMM.
-- **Solana venues as data.** Jupiter (Metis, Ultra / JupiterZ RFQ), Titan (DART, Gateway), Manifest order books for every universe market, Pacifica (Solana perp DEX) as a fair-value source and hedge venue.
+- **Solana venues as data.** Jupiter (Metis, Ultra / JupiterZ RFQ), Titan (DART, Gateway), Manifest order books for every universe market, Meteora's DLMM data API (24h fees and volume per pool, to calibrate the fee model), Pacifica (Solana perp DEX) as a fair-value source and hedge venue.
 
 ## Findings so far (snapshot 13 Dec 2026; live numbers on the site)
 
@@ -62,8 +62,9 @@ Client: [`common/coingecko.py`](common/coingecko.py) (Pro key → `pro-api`; wit
 - **RFQ goes quiet at weekends.** JupiterZ returned a $25k quote for 939 tokens on Friday 11 Dec and for 174 and 141 on Saturday and Sunday. The overview's headline ("RFQ beats the AMM on N names") moves with the calendar, so read it on a weekday.
 - **Tickers collide, and a median can't see it.** On perp venues F, C, ON, LIT, NEAR, SUI, STX and BB are crypto coins, CL and BZ are WTI and Brent crude, and Hong Kong listings quote in HKD. When every venue lists the same wrong asset, the sources agree with each other: LIT, NEAR and SUI had *high-confidence* fair values at the coin's price. The fair value now rejects any source more than 3× from the stock's own price and never takes a commodity ticker: 18 underlyings caught, plus Colgate (CL), Kanzhun (BZ) and Planet Labs (PL), which now have no fair value rather than a wrong one.
 - **One bad route breaks a naive best price.** Titan Gateway returns routes priced at 17× to 1,240× fair value for six of its eight Ondo tokens (e.g. a $1k NVDAon buy for 0.46 tokens). Taking the latest quote from any provider produced a 77,425 bps "gap" for NVDAon; every comparison now uses the best price per side across providers, and a price outside 0.5–2× fair value is never shown as a gap.
-- **Which DEX pays its LPs depends on the venue, and the median pool is roughly break-even.** Of tokenized-stock pools with 30+ marked trades (13 Dec, 17:00 UTC), Meteora pools were rewarded in 15 of 28 and lost in 1 (median +3.7 bps of volume, with DLMM fees counted at the base fee only, so a floor), while Raydium CLMM pools were rewarded in 16 of 55 and lost in 22 (median −1.2 bps) and Orca in 9 of 33 against 14. Across all 142 pools with a verdict, 43 were rewarded and 44 lost; the median pool netted −0.3 bps of its volume, with tails from −73 to +137 bps. Bonding curves, order books and proprietary market makers are excluded: they have no LPs. Live scoreboard on `/lp`.
+- **Which DEX pays its LPs depends on the venue, and the median pool is roughly break-even.** Of tokenized-stock pools with 30+ marked trades (13 Dec, 17:00 UTC), Meteora pools were rewarded in 15 of 28 and lost in 1 (median +3.7 bps of volume), while Raydium CLMM pools were rewarded in 16 of 55 and lost in 22 (median −1.2 bps) and Orca in 9 of 33 against 14. Across all 142 pools with a verdict, 43 were rewarded and 44 lost; the median pool netted −0.3 bps of its volume, with tails from −73 to +137 bps. Bonding curves, order books and proprietary market makers are excluded: they have no LPs. Live scoreboard on `/lp`.
 - **A high fee APR is not a reason to LP.** Pools that advertise large fee APRs still lose once each trade is marked against fair value an hour later: AMZNx/USDC on Orca showed a 63% fee APR and −30% net; OPENAI/USDC (PreStocks) on Meteora 288% and −198%. Fees are visible, adverse selection is not. Live count on `/screen`.
+- **Our fee model matches Meteora's own numbers.** Onchain we read a DLMM pool's base fee, not its variable fee; Meteora's data API reports what LPs earned. On 13 Dec the onchain base LP fee was within 5% of Meteora's reported LP fees ÷ volume on 25 of 33 tokenized-stock pools with at least $5k of 24h volume. The variable fee added more than 5% on 8, most on pools with a tiny base fee (a 0.01% OPENAI/SOL pool earns 3.7× its base fee) and on RBLX/USDC (+45%) and NBIS/USDC (+30%); pools where it adds more than 2% now use Meteora's 24h rate. Net LP results were never affected: markouts use executed prices. Live table on `/method`.
 - **CoinGecko derivatives are 5-minute snapshots** that arrive 1–6 minutes late (`last_traded_at`): we time them by trade time and revise past fair-value minutes when they land, rather than carrying stale prints forward.
 
 ## Run it
@@ -124,7 +125,8 @@ Public formulas re-implemented: loss-versus-rebalancing for constant-product poo
 
 ## Limits
 
-- Pool-level LP results aggregate all LPs; an individual CLMM position depends on its range. Meteora DLMM fees are the base fee only (the variable fee is excluded), so fees there are a floor.
+- Pool-level LP results aggregate all LPs; an individual CLMM position depends on its range. Net markouts use executed prices, so they include every fee paid; the separate fee figure for Meteora DLMM uses the onchain base fee unless Meteora's own 24h data shows the variable fee adds more than 2%, in which case Meteora's 24h rate is used (an average, not per trade).
+- The volume check compares CoinGecko's 24h pool volume with the trades we collected; a gap can mean either side is off (a pool that became active recently can miss trades older than the first poll).
 - Trade history starts when collection started (11 Dec 16:00 UTC; CoinGecko's trades endpoint returns the latest 300 trades within 24 h).
 - US market holidays are not modelled in the session split.
 - Stocks whose ticker is a commodity on every perp venue (Colgate CL, Kanzhun BZ, Planet Labs PL) have no fair value, so no cost in bps.
@@ -133,4 +135,4 @@ Public formulas re-implemented: loss-versus-rebalancing for constant-product poo
 
 ## Data attribution
 
-Market data provided by [CoinGecko](https://www.coingecko.com/en/api). Quotes from Jupiter and Titan; reference prices from Hyperliquid, Lighter, Aster, Pacifica and Ostium; order books from Manifest. Research tool, not investment advice.
+Market data provided by [CoinGecko](https://www.coingecko.com/en/api). Quotes from Jupiter and Titan; reference prices from Hyperliquid, Lighter, Aster, Pacifica and Ostium; order books from Manifest; DLMM pool stats from Meteora. Research tool, not investment advice.

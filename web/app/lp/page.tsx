@@ -90,7 +90,7 @@ function Scoreboard({ rows, by }: { rows: LpBucket[]; by: LpBucket["dim"] }) {
       <Sources>
         Every pool with a verdict (30+ trades marked 1h later). bps = net LP P&L marked 1h after each trade ÷ the pool&apos;s volume. A win rate alone
         says little: look at the median and the tails. Bonding curves (pump.fun, LaunchLab, Meteora DBC), order books (Manifest) and proprietary
-        market makers (ZeroFi) have no LPs and are left out. Meteora DLMM fees are the base fee only, so Meteora results are a floor. Liquidity is
+        market makers (ZeroFi) have no LPs and are left out. Net results use executed prices, so they include every fee traders paid. Liquidity is
         the pool&apos;s latest; age from CoinGecko&apos;s pool creation time.
       </Sources>
     </Tile>

@@ -60,3 +60,28 @@ def test_trade_parse_and_base58():
                      "price_from_in_usd": "1", "price_to_in_usd": "126", "volume_in_usd": "49"}}, "pool")
     assert t["ts"] == dt.datetime(2026, 12, 11, 16, 11, 22, tzinfo=UTC) and t["from_amount"] == 49.0
     assert _b58encode(b"\x00" * 32) == "1" * 32
+
+
+def test_meteora_effective_fee_only_when_variable_fee_matters():
+    from collector.sources.onchain import effective_fee, parse_meteora_dlmm_pool
+    s = parse_meteora_dlmm_pool({"address": "P", "pool_config": {"base_fee_pct": 1.0, "protocol_fee_pct": 10.0},
+                                 "dynamic_fee_pct": 0.3, "tvl": 1e5, "volume": {"24h": 100000.0},
+                                 "fees": {"24h": 1300.0}, "protocol_fees": {"24h": 144.0}})
+    assert s["vol_24h"] == 100000.0 and s["fees_lp_24h"] == 1300.0 and s["base_fee_pct"] == 1.0
+    base = {"total": 0.01, "lp": 0.009, "src": "meteora dlmm base fee (variable fee excluded)"}
+    f = effective_fee(base, s)                                   # 1.30% to LPs vs 0.90% base: use Meteora's rate
+    assert f["lp"] == pytest.approx(0.013) and f["total"] == pytest.approx(0.01444) and "variable" in f["src"]
+    assert effective_fee(base, {**s, "fees_lp_24h": 905.0}) is base     # within 2% of base: keep the onchain fee
+    assert effective_fee(base, {**s, "vol_24h": 1000.0}) is base        # too little volume to trust the ratio
+    assert effective_fee(base, None) is base
+    assert parse_meteora_dlmm_pool({"message": "Pool not found"}) is None
+
+
+def test_volume_check_flags():
+    from collector.derive import volume_check
+    assert volume_check(50000, 20000) == (2.5, "cg_high")
+    assert volume_check(9000, 20000)[1] == "cg_low"
+    assert volume_check(15000, 10000) == (1.5, None)
+    assert volume_check(800, 100) == (None, None)               # both under $1k: too small to judge
+    assert volume_check(5000, 0) == (None, "cg_high")
+    assert volume_check(None, 5000) == (None, None)

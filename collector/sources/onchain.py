@@ -223,6 +223,46 @@ async def pool_fees_onchain(http: Http, pools: list[str]) -> dict[str, dict]:
     return out
 
 
+# ---------------------------------------------------------------------------------------- Meteora's own pool stats
+# Meteora's public DLMM data API reports 24h volume and the fees LPs actually earned (base + variable fee), which the
+# onchain base fee cannot see. One GET per pool; unknown pools return 404.
+METEORA_DLMM_API = os.getenv("METEORA_DLMM_API", "https://dlmm.datapi.meteora.ag")
+
+
+def parse_meteora_dlmm_pool(d: dict) -> dict | None:
+    if not isinstance(d, dict) or not d.get("address"):
+        return None
+    cfg = d.get("pool_config") or {}
+    w = lambda k: f((d.get(k) or {}).get("24h"))  # noqa: E731
+    return {"pool": d["address"], "vol_24h": w("volume"), "fees_lp_24h": w("fees"), "fees_protocol_24h": w("protocol_fees"),
+            "base_fee_pct": f(cfg.get("base_fee_pct")), "protocol_fee_pct": f(cfg.get("protocol_fee_pct")),
+            "dynamic_fee_pct": f(d.get("dynamic_fee_pct")), "tvl": f(d.get("tvl"))}
+
+
+async def meteora_dlmm_stats(http: Http, pools: list[str]) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for p in pools:
+        try:
+            s = parse_meteora_dlmm_pool(await http.get_json(f"{METEORA_DLMM_API}/pools/{p}", limiter="meteora", retries=2))
+        except Exception:  # noqa: BLE001  (404 for pools Meteora does not index; never fatal)
+            continue
+        if s:
+            out[p] = s
+    return out
+
+
+def effective_fee(base: dict, s: dict | None, min_vol: float = 5000.0, min_lift: float = 1.02) -> dict:
+    """The fee rate to use for a Meteora DLMM pool: Meteora's reported 24h LP fees / volume when the variable fee lifts it
+    more than 2% above the onchain base fee on at least $5k of volume; otherwise the base fee unchanged."""
+    if not s or not s.get("vol_24h") or s["vol_24h"] < min_vol or s.get("fees_lp_24h") is None:
+        return base
+    lp = s["fees_lp_24h"] / s["vol_24h"]
+    if base.get("lp") is None or lp <= base["lp"] * min_lift:
+        return base
+    total = (s["fees_lp_24h"] + (s.get("fees_protocol_24h") or 0.0)) / s["vol_24h"]
+    return {"total": total, "lp": lp, "src": "meteora dlmm effective 24h rate, base + variable fee (Meteora data API)"}
+
+
 _B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
 

@@ -441,9 +441,29 @@ export async function screen() {
              liquidity: number | null; vol_h24: number | null; turnover: number | null; fee_lp: number | null; net_apr_bps: number | null;
              verdict: string | null; fv_sources: number | null; fv_band_bps: number | null; sigma_ann: number | null; lvr_apr_bps: number | null;
              hedge_venue: string | null; hedge_vol_24h: number | null; rfq_crossover: number | null; capacity_usd: number | null;
-             category: string; reason: string; updated_at: string }>(
+             category: string; reason: string; updated_at: string;
+             vol_trades_24h: number | null; vol_ratio: number | null; vol_flag: string | null }>(
     `select * from lp_screen order by case category when 'lp_hedged' then 0 when 'lp_unhedged' then 1 when 'insufficient' then 2
        when 'avoid' then 3 else 4 end, net_apr_bps desc nulls last, vol_h24 desc nulls last`,
+  );
+}
+
+/** Fee model check: onchain base LP fee vs the fees Meteora reports LPs earned, per Meteora DLMM pool (latest 24h),
+ * with Meteora's, CoinGecko's and our collected 24h volume side by side. */
+export async function meteoraCheck() {
+  return q<{ pool: string; name: string | null; base_lp: number | null; eff_lp: number | null; vol_meteora: number | null;
+             vol_cg: number | null; vol_collected: number | null; used_lp: number | null; used_src: string | null; updated_at: string }>(
+    `select v.pool, coalesce(s.name, p.name) name,
+            v.base_fee_pct / 100 * (1 - coalesce(v.protocol_fee_pct, 0) / 100) base_lp,
+            v.fees_lp_24h / nullif(v.vol_24h, 0) eff_lp, v.vol_24h vol_meteora, sc.vol_h24 vol_cg, sc.vol_trades_24h vol_collected,
+            pf.fee_lp used_lp, pf.src used_src, v.updated_at
+     from venue_pool_stats v
+     left join lp_stats s on s.pool = v.pool
+     left join lp_screen sc on sc.pool = v.pool
+     left join pool_fees pf on pf.pool = v.pool
+     left join lateral (select name from pools where pools.pool = v.pool order by ts desc limit 1) p on true
+     where v.source = 'meteora_dlmm' and v.updated_at > now() - interval '1 day' and coalesce(v.vol_24h, 0) >= 1000
+     order by v.vol_24h desc`,
   );
 }
 

@@ -61,6 +61,7 @@ def make_http() -> Http:
     http.limit("rpc", float(os.getenv("RPC_RPS", "2")))
     http.limit("titan_dart", float(os.getenv("DART_RPS", "0.8")))
     http.limit("titan", float(os.getenv("TITAN_RPS", "0.9")))
+    http.limit("meteora", float(os.getenv("METEORA_RPS", "2")))
     for k in ("hyperliquid", "lighter", "aster", "pacifica", "ostium", "pyth"):
         http.limit(k, float(os.getenv(f"{k.upper()}_RPS", "2")))
     return http

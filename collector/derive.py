@@ -200,6 +200,21 @@ async def task_pool_fees(pool, http) -> tuple[int, dict]:
     pools = [r[0] for r in rows]
     dex = dict(rows)
     fees = await OC.pool_fees_onchain(http, pools)
+    # Meteora DLMM: the onchain base fee misses the variable fee. Meteora's own 24h stats say what LPs earned; keep them
+    # (calibration on /method) and use the effective rate where the variable fee lifts it materially.
+    met = [p for p, f in fees.items() if f["src"].startswith("meteora dlmm")]
+    stats = await OC.meteora_dlmm_stats(http, met) if met else {}
+    if stats:
+        scols = ["pool", "source", "vol_24h", "fees_lp_24h", "fees_protocol_24h", "base_fee_pct", "protocol_fee_pct",
+                 "dynamic_fee_pct", "tvl"]
+        await insert_many(pool, "venue_pool_stats", scols, [[s["pool"], "meteora_dlmm", *[s[c] for c in scols[2:]]] for s in stats.values()],
+                          on_conflict="on conflict (pool, source) do update set " +
+                                      ", ".join(f"{c}=excluded.{c}" for c in scols[2:]) + ", updated_at=now()")
+    lifted = 0
+    for p in met:
+        f2 = OC.effective_fee(fees[p], stats.get(p))
+        lifted += f2 is not fees[p]
+        fees[p] = f2
     out = []
     for p in pools:
         f = fees.get(p)
@@ -211,7 +226,7 @@ async def task_pool_fees(pool, http) -> tuple[int, dict]:
     n = await insert_many(pool, "pool_fees", ["pool", "dex", "fee_total", "fee_lp", "src"], out,
                           on_conflict="on conflict (pool) do update set fee_total=excluded.fee_total, fee_lp=excluded.fee_lp, "
                                       "src=excluded.src, dex=excluded.dex, updated_at=now()")
-    return n, {"pools": len(pools), "onchain": len(fees)}
+    return n, {"pools": len(pools), "onchain": len(fees), "meteora_stats": len(stats), "meteora_effective": lifted}
 
 
 async def task_markouts(pool, batch: int = 20000) -> tuple[int, dict]:
@@ -294,6 +309,8 @@ async def task_lp_stats(pool) -> tuple[int, dict]:
         hours = max(1.0, (last - first).total_seconds() / 3600)
         s = lambda xs, i: sum(x[i] for x in xs if x[i] is not None)  # noqa: E731
         fee_known = m[6] is not None
+        # Fees at the pool's current LP rate (so a corrected rate, e.g. Meteora's variable fee, applies to past trades too).
+        fee_of = (lambda t: t[3] * m[6]) if fee_known else (lambda t: t[4] or 0.0)  # noqa: E731
         mo1h = [t[8] for t in marked]
         ci = L.bootstrap_ci(mo1h) if len(mo1h) >= 2 else None
         sess, size = {}, {}
@@ -302,12 +319,12 @@ async def task_lp_stats(pool) -> tuple[int, dict]:
                 a = dct.setdefault(key, {"n": 0, "volume": 0.0, "fee": 0.0, "edge0": 0.0, "mo_5m": 0.0, "mo_1h": 0.0})
                 a["n"] += 1
                 a["volume"] += t[3]
-                a["fee"] += t[4] or 0.0
+                a["fee"] += fee_of(t)
                 a["edge0"] += t[5] or 0.0
                 a["mo_5m"] += t[7] or 0.0
                 a["mo_1h"] += t[8] or 0.0
         net = sum(mo1h)
-        fee_usd = s(marked, 4) if fee_known else None
+        fee_usd = sum(fee_of(t) for t in marked) if fee_known else None
         al = liq.get(p)
         out.append([p, m[0], m[1], m[2], m[3], m[4], m[5], len(ts), len(marked), s(ts, 3), m[6], m[7], fee_usd, s(marked, 5),
                     s(marked, 6), s(marked, 7), net, ci[0] if ci else None, ci[1] if ci else None, al, hours,
@@ -321,6 +338,16 @@ async def task_lp_stats(pool) -> tuple[int, dict]:
     n = await insert_many(pool, "lp_stats", cols, out, on_conflict=f"on conflict (pool) do update set {upd}")
     n2 = await _screen(pool)
     return n, {"screen": n2}
+
+
+def volume_check(cg_vol: float | None, collected: float | None, floor: float = 1000.0, x: float = 2.0) -> tuple[float | None, str | None]:
+    """CoinGecko 24h volume / collected trade volume, and a flag when they differ by more than x (either side >= floor)."""
+    if cg_vol is None or collected is None or max(cg_vol, collected) < floor:
+        return None, None
+    if collected <= 0:
+        return None, "cg_high"
+    r = cg_vol / collected
+    return r, ("cg_high" if r > x else "cg_low" if r < 1 / x else None)
 
 
 async def _screen(pool) -> int:
@@ -345,19 +372,31 @@ async def _screen(pool) -> int:
                         from (select q.mint, q.size_usd, q.provider, q.cost_bps,
                                      (select min(cost_bps) from quote_costs a where a.mint = q.mint and a.size_usd = q.size_usd
                                         and a.side = q.side and a.venue = 'jupiter_metis' and a.ts > now() - interval '3 hours') amm
-                              from quote_costs q where q.ts > now() - interval '3 hours' and q.side = 'buy') z group by mint)
+                              from quote_costs q where q.ts > now() - interval '3 hours' and q.side = 'buy') z group by mint),
+                 -- Volume check: CoinGecko's 24h volume at the latest pool snapshot taken before our last trade poll, vs the
+                 -- trades we collected in the same 24 hours (so trades after the last poll cannot make the window look short).
+                 vc as (select lp.pool, s.vol_h24 s_vol,
+                               (select coalesce(sum(t.volume_usd), 0) from pool_trades t
+                                where t.pool = lp.pool and t.ts > s.ts - interval '24 hours' and t.ts <= s.ts) vol_tr
+                        from lp
+                        join lateral (select max(inserted_at) l from pool_trades t
+                                      where t.pool = lp.pool and t.ts > now() - interval '2 days') li on li.l is not null
+                        join lateral (select ts, vol_h24 from pools p where p.pool = lp.pool and p.ts <= li.l
+                                        and p.ts > now() - interval '26 hours' order by p.ts desc limit 1) s on true)
             select lp.pool, lp.mint, u.underlying, u.token_symbol, u.issuer_name, lp.dex, lp.name, lp.reserve_usd, lp.vol_h24,
-                   pf.fee_lp, s.net_apr_bps, s.verdict, fvq.n, fvq.band, fvq.sigma, hedge.venue, hedge.vol, xo.crossover, s.n_marked
+                   pf.fee_lp, s.net_apr_bps, s.verdict, fvq.n, fvq.band, fvq.sigma, hedge.venue, hedge.vol, xo.crossover, s.n_marked,
+                   vc.s_vol, vc.vol_tr
             from lp join universe u on u.mint = lp.mint
             left join pool_fees pf on pf.pool = lp.pool
             left join lp_stats s on s.pool = lp.pool
             left join fvq on fvq.underlying = u.underlying
             left join hedge on hedge.u = u.underlying
             left join xo on xo.mint = lp.mint
+            left join vc on vc.pool = lp.pool
             where coalesce(lp.reserve_usd, 0) >= 1000 and lp.dex not in ('pump-fun', 'manifest', 'zerofi', 'raydium-launchlab', 'meteora-dbc')""")
         rows = await cur.fetchall()
     out = []
-    for (p, mint, und, sym, iss, dex, name, liq, vol, fee_lp, net_apr, verd, nsrc, band, sigma, hv, hvol, xo, nmk) in rows:
+    for (p, mint, und, sym, iss, dex, name, liq, vol, fee_lp, net_apr, verd, nsrc, band, sigma, hv, hvol, xo, nmk, s_vol, vol_tr) in rows:
         turnover = (vol or 0) / liq if liq else None
         lvr = (sigma ** 2 / 8) * 1e4 if sigma else None            # CPMM LVR, annualised, bps of pool value
         fee_apr = (vol or 0) * 365 * fee_lp / liq * 1e4 if (fee_lp is not None and liq) else None
@@ -381,11 +420,15 @@ async def _screen(pool) -> int:
             why += f"; FV band wide ({band:.0f} bps)"
         if xo:
             why += f"; RFQ wins from ${xo:,.0f}, pool sees the flow below"
+        vratio, vflag = volume_check(s_vol, vol_tr)
+        if vflag:
+            why += (f"; volume check: CoinGecko reports ${s_vol or 0:,.0f} in 24h, collected trades ${vol_tr or 0:,.0f}"
+                    + (" (fee APR and capacity may be overstated)" if vflag == "cg_high" else ""))
         out.append([p, mint, und, sym, iss, dex, name, liq, vol, turnover, fee_lp, net_apr, verd, nsrc, band, sigma, lvr, hv, hvol, xo,
-                    capacity, cat, why])
+                    capacity, cat, why, vol_tr, vratio, vflag])
     cols = ["pool", "mint", "underlying", "token_symbol", "issuer", "dex", "name", "liquidity", "vol_h24", "turnover", "fee_lp",
             "net_apr_bps", "verdict", "fv_sources", "fv_band_bps", "sigma_ann", "lvr_apr_bps", "hedge_venue", "hedge_vol_24h",
-            "rfq_crossover", "capacity_usd", "category", "reason"]
+            "rfq_crossover", "capacity_usd", "category", "reason", "vol_trades_24h", "vol_ratio", "vol_flag"]
     async with pool.connection() as conn:
         await conn.execute("delete from lp_screen")
     return await insert_many(pool, "lp_screen", cols, out)

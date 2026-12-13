@@ -1,4 +1,6 @@
 import { PageHeader, Tile } from "@/components/ui";
+import { ago, compactUsd } from "@/lib/fmt";
+import { meteoraCheck } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,51 @@ const SRC = [
   ["Jupiter stockData", "Reference only, never votes: one feed shared by all issuers' tokens, lags the perps", "lite-api.jup.ag/price/v3"],
 ];
 
-export default function Method() {
+const pct3 = (v: number | null | undefined) => (v == null || !isFinite(v) ? "–" : `${(v * 100).toFixed(3)}%`);
+
+/** Live calibration of the fee model against Meteora's own numbers (the one venue whose variable fee we cannot read onchain). */
+async function FeeCheck() {
+  const rows = await meteoraCheck();
+  if (!rows.length) return null;
+  const judged = rows.filter((r) => r.base_lp && r.eff_lp != null && (r.vol_meteora ?? 0) >= 5000);
+  const ratio = (r: (typeof rows)[number]) => (r.base_lp && r.eff_lp != null ? r.eff_lp / r.base_lp : null);
+  const within = judged.filter((r) => Math.abs((ratio(r) ?? 0) - 1) <= 0.05).length;
+  const lifted = judged.filter((r) => (ratio(r) ?? 0) > 1.05).sort((a, b) => (ratio(b) ?? 0) - (ratio(a) ?? 0));
+  return (
+    <Tile title="Fee model check: Meteora DLMM">
+      <p className="mb-4 max-w-[80ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
+        Onchain we can read a DLMM pool&apos;s base fee, not its variable fee. Meteora&apos;s data API reports what LPs earned. On {within} of{" "}
+        {judged.length} pools with at least $5k of 24h volume, the base fee is within 5% of Meteora&apos;s figure
+        {lifted.length ? <>; the variable fee adds more than 5% on {lifted.length} (largest: {lifted[0]!.name}, {((ratio(lifted[0]!)! - 1) * 100).toFixed(0)}% more)</> : null}.
+        Where it adds more than 2%, the pool&apos;s fees use Meteora&apos;s 24h rate. Net LP results never depended on this: markouts use executed
+        prices, which include every fee the trader paid.
+      </p>
+      <div className="table-frame"><table className="btst-table">
+        <thead><tr><th>Pool</th><th>Base LP fee (onchain)</th><th>LP fees ÷ volume (Meteora)</th><th>Ratio</th><th>Rate used</th><th>24h vol, Meteora</th><th>CoinGecko</th><th>Collected trades</th></tr></thead>
+        <tbody>
+          {rows.map((r) => {
+            const x = ratio(r);
+            return (
+              <tr key={r.pool}>
+                <td>{r.name ?? r.pool.slice(0, 6)}</td>
+                <td>{pct3(r.base_lp)}</td>
+                <td>{pct3(r.eff_lp)}</td>
+                <td className={x != null && Math.abs(x - 1) > 0.05 ? "text-warn" : ""}>{x != null ? `${x.toFixed(2)}×` : "–"}</td>
+                <td>{pct3(r.used_lp)}{r.used_src?.includes("effective") ? " (Meteora)" : ""}</td>
+                <td>{compactUsd(r.vol_meteora)}</td>
+                <td>{compactUsd(r.vol_cg)}</td>
+                <td>{compactUsd(r.vol_collected)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table></div>
+      <p className="mt-2 text-xs text-faint">Source: dlmm.datapi.meteora.ag/pools/&#123;pool&#125;, hourly · updated {ago(rows[0]!.updated_at)}. CoinGecko and collected volume are the screen&apos;s volume check.</p>
+    </Tile>
+  );
+}
+
+export default async function Method() {
   return (
     <div className="space-y-12">
       <PageHeader title="Method" kicker="Every formula, every source">
@@ -82,15 +128,18 @@ export default function Method() {
       <Tile title="LP economics (Q3) and the screen (Q4)">
         <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:text-rule-strong">
           <li>For each swap, dir = +1 if the trader bought the token. LP P&L marked at horizon h = dir × qty × (trade price − FV(t+h)) − notional × protocol fee share. h = 0 is spread + fee captured; the drift to h = 1 hour is adverse selection.</li>
-          <li>Fees read onchain: Orca Whirlpool fee_rate and protocol share, Raydium CLMM AmmConfig trade/protocol/fund rates, Meteora DLMM base fee (base_factor × bin_step; the variable fee is excluded, so fees are a floor). Raydium AMM v4 and PumpSwap use their published fixed fees.</li>
+          <li>Fees read onchain: Orca Whirlpool fee_rate and protocol share, Raydium CLMM AmmConfig trade/protocol/fund rates, Meteora DLMM base fee (base_factor × bin_step), replaced by Meteora&apos;s reported 24h LP fees ÷ volume where the variable fee lifts it by more than 2% (table below). Fees affect the fees / adverse-selection split and fee APR only; net markouts use executed prices, which include every fee paid. Raydium AMM v4 and PumpSwap use their published fixed fees.</li>
           <li>Verdict: 90% bootstrap CI of the summed 1-hour markouts; rewarded if the CI is above 0, not rewarded if below, break-even otherwise; no verdict under 30 marked trades.</li>
           <li>Returns are pool-level (all LPs aggregated) and per $ of average liquidity, annualised over the observed window.</li>
           <li>Only venues with LPs count: bonding curves (pump.fun, Raydium LaunchLab, Meteora DBC), order books (Manifest) and proprietary market makers (ZeroFi) are left out of the LP counts, the scoreboard and the screen.</li>
           <li>Scoreboard: pools with a verdict, grouped by DEX, latest liquidity or pool age (CoinGecko pool creation time). &ldquo;Ahead&rdquo; = summed 1-hour markout above zero (point estimate, no interval); median, p10, p90, worst and best of net markout ÷ pool volume, in bps.</li>
           <li>Fee APR (screen) = 24h volume × 365 × LP fee ÷ liquidity: the headline a pool page shows, before adverse selection. Net APR is after markouts.</li>
+          <li>Volume check (screen): CoinGecko&apos;s 24h pool volume vs the trades we collected over the same 24 hours (ending at the last pool snapshot before our latest trade poll). Flagged when they differ by more than 2×: either CoinGecko&apos;s figure is off, or trades were missed. Flags only; categories are unchanged.</li>
           <li>LVR = σ²/8 per year of pool value (constant product), σ from minute FV returns; capacity at a 10% fee-APR hurdle; hedge venue = deepest perp with ≥ $1M daily volume.</li>
         </ul>
       </Tile>
+
+      <FeeCheck />
 
       <Tile title="Solana">
         <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:text-rule-strong">
