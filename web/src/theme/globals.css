@@ -276,5 +276,7 @@
 
 /* Mobile menu panel: 120ms fade/slide, none under reduced motion. */
 @keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
 .menu-panel { animation: menu-in 120ms ease-out; }
-@media (prefers-reduced-motion: reduce) { .menu-panel { animation: none; } }
+.menu-scrim { animation: scrim-in 120ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .menu-panel, .menu-scrim { animation: none; } }

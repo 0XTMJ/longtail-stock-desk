@@ -85,12 +85,12 @@ export function SiteHeader() {
             <button
               ref={btnRef}
               type="button"
-              className="-mr-1 flex items-center gap-1 rounded-sm px-1 py-1 font-sans text-sm text-foreground hover:text-primary md:hidden"
+              className="-mr-1 flex items-center gap-1 rounded-sm px-1 py-1 font-sans text-sm text-foreground md:hidden"
               aria-expanded={open}
               aria-controls="site-menu"
               onClick={() => setOpen((o) => !o)}
             >
-              Menu
+              {open ? "Close" : "Menu"}
               <ChevronDown size={14} strokeWidth={1.75} aria-hidden className={open ? "rotate-180" : undefined} />
             </button>
           </div>
@@ -114,6 +114,13 @@ export function SiteHeader() {
           </ul>
         </nav>
       </div>
+      {open ? (
+        <div
+          aria-hidden
+          onClick={() => setOpen(false)}
+          className="menu-scrim absolute inset-x-0 top-[calc(100%+1px)] z-40 h-[100dvh] bg-[rgba(22,24,29,0.09)] md:hidden"
+        />
+      ) : null}
       {open ? (
         <div
           ref={panelRef}
