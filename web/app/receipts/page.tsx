@@ -23,8 +23,8 @@ export default async function Receipts() {
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td>{ago(r.ts)}</td>
-                    <td><Link prefetch={false} className="hover:text-primary hover:underline" href={`/fill?mint=${r.mint}`}>{r.token_symbol ?? shortAddr(r.mint)}</Link></td>
-                    <td>{r.side}</td>
+                    <td className="txt"><Link prefetch={false} className="ticker hover:text-primary hover:underline" href={`/fill?mint=${r.mint}`}>{r.token_symbol ?? shortAddr(r.mint)}</Link></td>
+                    <td className="txt">{r.side}</td>
                     <td>${(r.size_usd ?? 0).toLocaleString()}</td>
                     <td className="text-left">{r.router}</td>
                     <td>{r.fv != null ? px(r.fv) : "–"}</td>
@@ -34,7 +34,7 @@ export default async function Receipts() {
                     <td>{r.actual_cost_bps?.toFixed(1) ?? "–"}</td>
                     <td>{r.slippage_bps?.toFixed(1) ?? "–"}</td>
                     <td className="text-left">{r.status === "Success" ? <Pill tone="good">filled</Pill> : <Pill tone="bad" title={r.error ?? ""}>{r.status}</Pill>}</td>
-                    <td>{r.signature ? <a className="link" href={`https://solscan.io/tx/${r.signature}`} target="_blank" rel="noreferrer">{shortAddr(r.signature)}</a> : "–"}</td>
+                    <td>{r.signature ? <a className="link" href={`https://solscan.io/tx/${r.signature}`} target="_blank" rel="noreferrer"><code className="code">{shortAddr(r.signature)}</code></a> : "–"}</td>
                   </tr>
                 ))}
               </tbody>

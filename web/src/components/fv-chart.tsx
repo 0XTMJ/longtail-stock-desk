@@ -7,11 +7,11 @@ export function FvChart({ data }: { data: { x: string; fv: number | null; band: 
   return (
     <div className="grid gap-8 lg:grid-cols-2">
       <figure className="min-w-0">
-        <figcaption className="display mb-2 text-base text-foreground">Consensus fair value, USD</figcaption>
+        <figcaption className="h3 mb-2 text-foreground">Consensus fair value, USD</figcaption>
         <LineChart data={data} series={[{ key: "fv", label: "FV", color: CHART_THEME.accent, strokeWidth: 1.75 }]} xFormat="hour" height={220} />
       </figure>
       <figure className="min-w-0">
-        <figcaption className="display mb-2 text-base text-foreground">Band (bps) and number of sources</figcaption>
+        <figcaption className="h3 mb-2 text-foreground">Band (bps) and number of sources</figcaption>
         <LineChart
           data={data}
           series={[

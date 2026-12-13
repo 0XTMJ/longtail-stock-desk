@@ -100,23 +100,40 @@ export const CHART_THEME = {
 export const CHART_AXIS_OPACITY = 1;
 export const CHART_GRID_OPACITY = 1;
 
+/**
+ * Chart type (plans/type-spec.md, same values as the Atlas): every number in a chart (ticks, value labels,
+ * tooltips) is `chart-num` = Plex Mono 11; categories, legends and direct labels are `chart-label` = Plex Sans 12
+ * (500 for direct line labels); chart titles are `h3`. HTML parts of a chart use the matching CSS classes.
+ */
+export const CHART_TYPE = {
+  num: { fontFamily: CHART_THEME.mono, fontSize: 11 },
+  label: { fontFamily: CHART_THEME.sans, fontSize: 12 },
+  numClass: "chart-num",
+  labelClass: "chart-label",
+  titleClass: "h3",
+} as const;
+
 export const CHART_TICK_STYLE = {
   fill: CHART_THEME.ink3,
-  fontSize: 11,
-  fontFamily: CHART_THEME.mono,
+  ...CHART_TYPE.num,
 } as const;
 
 export const CHART_AXIS_LABEL_STYLE = {
   fill: CHART_THEME.ink2,
-  fontSize: 12,
-  fontFamily: CHART_THEME.sans,
+  ...CHART_TYPE.label,
+} as const;
+
+/** Direct label at the end of a line: chart-label at 500. */
+export const CHART_DIRECT_LABEL_STYLE = {
+  ...CHART_TYPE.label,
+  fontWeight: 500,
 } as const;
 
 export const CHART_TOOLTIP_STYLE = {
   background: "#FFFFFF",
   border: `1px solid ${CHART_THEME.ruleStrong}`,
   borderRadius: 2,
-  fontSize: 12,
+  ...CHART_TYPE.label,
   color: CHART_THEME.ink,
 } as const;
 

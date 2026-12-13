@@ -19,7 +19,6 @@ export { BrandMark, type BrandMarkProps, type BrandMarkSize } from "./components
 export { VenueLogo, type VenueLogoProps, type VenueLogoSize } from "./components/venue-logo";
 export { Sparkline } from "./components/sparkline";
 export { SegBtns } from "./components/seg-btns";
-export { BentoTile, TileLabel, BentoStat, SectionStat, StatStrip } from "./components/bento";
 export { ThemeToggle, THEME_KEY } from "./components/theme-toggle";
 // Written for this repo (not vendored):
 export { StatusDot, FRESHNESS_LABEL, type Freshness } from "./components/status-dot";

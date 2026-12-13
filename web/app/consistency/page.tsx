@@ -54,14 +54,14 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
     <div className="space-y-12">
       <div className="space-y-5 border-b border-rule pb-6">
         <TokenSearch base="/consistency" placeholder="Pick an underlying: NVDA, TSLA, CRDO…" />
-        <p className="flex flex-wrap gap-x-3.5 gap-y-1 text-sm leading-7 text-muted-foreground">
+        <p className="ui flex flex-wrap gap-x-3.5 gap-y-1 leading-7 text-muted-foreground">
           <span className="text-foreground">Most sources:</span>
           {list.slice(0, 40).map((x) => (
             <span key={x.underlying}>
               <Link prefetch={false} href={`/consistency?u=${encodeURIComponent(x.underlying)}`}
                 aria-current={x.underlying === u ? "page" : undefined}
-                className={x.underlying === u ? "text-foreground underline decoration-2 underline-offset-4" : "hover:text-foreground hover:underline"}>
-                {x.underlying}<sup className="num ml-0.5 text-[10px] text-faint">{x.n}</sup>
+                className={`ticker ${x.underlying === u ? "text-foreground underline decoration-2 underline-offset-4" : "hover:text-foreground hover:underline"}`}>
+                {x.underlying}<sup className="chart-num ml-0.5 font-normal text-faint">{x.n}</sup>
               </Link>
             </span>
           ))}
@@ -78,7 +78,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
           {fv ? (
             <>
               <div className="mb-4 flex flex-wrap items-baseline gap-x-5 gap-y-2">
-                <span className="display text-[2.75rem] leading-none">{fv.fv != null ? `$${px(fv.fv)}` : "–"}</span>
+                <span className="display-number">{fv.fv != null ? `$${px(fv.fv)}` : "–"}</span>
                 <Pill tone={fv.confidence === "high" ? "good" : fv.confidence === "low" ? "warn" : "bad"}>{fv.confidence} confidence</Pill>
                 <span className="text-xs text-muted-foreground"><span className="num text-foreground">{fv.n_sources}</span> independent sources</span>
                 <span className="text-xs text-muted-foreground">band <span className="num text-foreground">{fv.band_bps?.toFixed(1) ?? "–"}</span> bps</span>
@@ -181,7 +181,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
           <div className="grid gap-10 lg:grid-cols-2">
             {[["Price at Mon 09:29 ET (pre-open)", sbPre], ["Price at Sun 20:00 ET (weekend only)", sbSun]].map(([title, rows]) => (
               <div key={title as string}>
-                <div className="display mb-2 text-base text-foreground">{title as string}</div>
+                <div className="h3 mb-2 text-foreground">{title as string}</div>
                 <div className="table-wide"><table className="btst-table">
                   <thead><tr><th>Source</th><th>Names</th><th>Median error</th><th>Fri close error</th><th>Beat Fri close</th><th>Direction hit</th></tr></thead>
                   <tbody>
@@ -222,7 +222,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
           </table></div>
           <Sources>Tiers by tokenized 24h volume from CoinGecko RWA data: A = top 12 underlyings, B = next 40, C = every other name with a Solana token.</Sources>
           <CoinGeckoAttribution what="Universe and tiers" className="mt-1" />
-          <div className="display mt-8 text-base text-foreground">Dispersion by tier and session (all minutes collected)</div>
+          <h3 className="h3 mt-8 text-foreground">Dispersion by tier and session (all minutes collected)</h3>
           <div className="table-wide mt-1"><table className="btst-table">
             <thead><tr><th>Tier</th>{SESS.map((s) => <th key={s}>{s}</th>)}</tr></thead>
             <tbody>
