@@ -12,6 +12,12 @@ Built for the CoinGecko API × Superteam **Long Tail** hackathon, Trading & Fina
 | --- | --- | --- |
 | ![Overview](docs/screenshots/overview.png) | ![Fill desk](docs/screenshots/fill-nvdax.png) | ![Consistency](docs/screenshots/consistency-nvda.png) |
 
+On a phone (390 px):
+
+| Overview | Fill desk (NVDAx) | Reference stack (NVDA) | Menu |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/overview-mobile.png" alt="Overview on a phone" width="195"> | <img src="docs/screenshots/fill-nvdax-mobile.png" alt="Fill desk on a phone" width="195"> | <img src="docs/screenshots/consistency-nvda-mobile.png" alt="Reference stack on a phone" width="195"> | <img src="docs/screenshots/menu-mobile.png" alt="Menu open on a phone" width="195"> |
+
 ## What it answers
 
 | Question | Page | How |
