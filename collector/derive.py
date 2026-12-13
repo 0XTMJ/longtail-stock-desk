@@ -341,7 +341,8 @@ async def task_lp_stats(pool) -> tuple[int, dict]:
 
 
 def volume_check(cg_vol: float | None, collected: float | None, floor: float = 1000.0, x: float = 2.0) -> tuple[float | None, str | None]:
-    """CoinGecko 24h volume / collected trade volume, and a flag when they differ by more than x (either side >= floor)."""
+    """CoinGecko 24h volume / collected trade volume, and a flag when they differ by more than x (either side >= floor).
+    We store every trade the feed returns, so a gap is between CoinGecko's reported volume and its own trades feed."""
     if cg_vol is None or collected is None or max(cg_vol, collected) < floor:
         return None, None
     if collected <= 0:
@@ -422,8 +423,8 @@ async def _screen(pool) -> int:
             why += f"; RFQ wins from ${xo:,.0f}, pool sees the flow below"
         vratio, vflag = volume_check(s_vol, vol_tr)
         if vflag:
-            why += (f"; volume check: CoinGecko reports ${s_vol or 0:,.0f} in 24h, collected trades ${vol_tr or 0:,.0f}"
-                    + (" (fee APR and capacity may be overstated)" if vflag == "cg_high" else ""))
+            why += (f"; volume check: CoinGecko reports ${s_vol or 0:,.0f} in 24h, its trades feed ${vol_tr or 0:,.0f}"
+                    + (" (markouts cover only part of this pool's flow)" if vflag == "cg_high" else " (reported volume looks low)"))
         out.append([p, mint, und, sym, iss, dex, name, liq, vol, turnover, fee_lp, net_apr, verd, nsrc, band, sigma, lvr, hv, hvol, xo,
                     capacity, cat, why, vol_tr, vratio, vflag])
     cols = ["pool", "mint", "underlying", "token_symbol", "issuer", "dex", "name", "liquidity", "vol_h24", "turnover", "fee_lp",

@@ -52,9 +52,10 @@ export default async function Screen({ searchParams }: { searchParams: Promise<{
       ) : null}
       {volHigh.length + volLow.length ? (
         <p className="max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
-          <span className="text-foreground">Volume check.</span> On {volHigh.length} pools CoinGecko&apos;s 24h volume is more than twice the
-          trades we collected over the same 24 hours (their fee APR and capacity may be overstated); on {volLow.length} it is less than half.
-          Flagged in the Vol check column; categories are unchanged.
+          <span className="text-foreground">Volume check.</span> On {volHigh.length} pools CoinGecko&apos;s reported 24h volume is more than
+          twice what its own trades feed shows for the same 24 hours{volLow.length ? <>, and on {volLow.length} less than half</> : null}. We keep
+          every trade the feed returns, so on those pools the markouts cover only part of the flow; fee APR uses the reported volume. Flagged
+          in the Vol check column; categories are unchanged.
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3 border-b border-rule pb-6">
@@ -76,7 +77,7 @@ export default async function Screen({ searchParams }: { searchParams: Promise<{
             <div className="table-frame">
               <table className="btst-table">
                 <thead>
-                  <tr><th>Pool · issuer · DEX</th><th>Liquidity</th><th>24h vol</th><th>Turnover</th><th>LP fee</th><th>Fee APR</th><th>Net APR</th><th>LVR</th><th>FV sources · band</th><th className="!text-left">Hedge</th><th>Capacity</th><th title="CoinGecko 24h volume ÷ collected trades, same 24 hours">Vol check</th></tr>
+                  <tr><th>Pool · issuer · DEX</th><th>Liquidity</th><th>24h vol</th><th>Turnover</th><th>LP fee</th><th>Fee APR</th><th>Net APR</th><th>LVR</th><th>FV sources · band</th><th className="!text-left">Hedge</th><th>Capacity</th><th title="CoinGecko reported 24h volume ÷ its trades feed, same 24 hours">Vol check</th></tr>
                 </thead>
                 <tbody>
                   {rs.map((r) => (
@@ -110,8 +111,8 @@ export default async function Screen({ searchParams }: { searchParams: Promise<{
       <Sources>
         LVR = σ²/8 of pool value per year (constant-product formula, Milionis et al. 2022), σ from minute returns of the consensus FV; concentrated
         pools lose more for the same σ, so this is a floor. Fee APR = 24h volume × 365 × LP fee ÷ liquidity, the figure pool pages
-        advertise, before adverse selection; Net APR is after trade-level markouts. Vol check = CoinGecko 24h volume ÷ the trades we
-        collected over the same 24 hours, flagged outside 0.5–2×. Capacity = liquidity that could be added before fee APR (24h volume × 365 × LP fee ÷
+        advertise, before adverse selection; Net APR is after trade-level markouts. Vol check = CoinGecko&apos;s reported 24h volume ÷ the
+        trades its feed returned for the same 24 hours, flagged outside 0.5–2×. Capacity = liquidity that could be added before fee APR (24h volume × 365 × LP fee ÷
         liquidity) falls to 10%. Hedge = deepest perp or CEX perp for the underlying with ≥ $1M 24h volume. Updated {rows[0] ? ago(rows[0].updated_at) : "–"}.
       </Sources>
       <CoinGeckoAttribution what="Pools, liquidity, volume, CEX perps" />
