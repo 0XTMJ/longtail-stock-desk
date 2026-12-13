@@ -12,6 +12,8 @@ Built for the CoinGecko API × Superteam **Long Tail** hackathon, Trading & Fina
 | --- | --- | --- |
 | ![Overview](docs/screenshots/overview.png) | ![Fill desk](docs/screenshots/fill-nvdax.png) | ![Consistency](docs/screenshots/consistency-nvda.png) |
 
+Headline at capture (13 Dec 2026, 08:03 UTC, a Sunday): **RFQ beats the AMM on 16 tokenized stocks at $25k and is the only way to fill 38 more.** 418 of the 1,104 quoted tokens have an executable route for a $25k order; 237,400 quotes priced against fair value and 552,202 pool trades collected since 10 Dec. These move with every refresh, and RFQ covers far more tokens on weekdays.
+
 On a phone (390 px):
 
 | Overview | Fill desk (NVDAx) | Reference stack (NVDA) | Menu |
