@@ -4,8 +4,8 @@ import struct
 import pytest
 
 from collector.derive import unit_ratio
-from collector.sources.onchain import (_b58encode, decode_meteora_dlmm, decode_orca, decode_raydium_clmm_config, parse_mint,
-                                       parse_trade)
+from collector.sources.onchain import (_b58encode, decode_meteora_dlmm, decode_orca, decode_raydium_clmm_config, next_trade_poll_s,
+                                       parse_mint, parse_trade, trade_burst)
 
 UTC = dt.timezone.utc
 
@@ -85,3 +85,18 @@ def test_volume_check_flags():
     assert volume_check(800, 100) == (None, None)               # both under $1k: too small to judge
     assert volume_check(5000, 0) == (None, "cg_high")
     assert volume_check(None, 5000) == (None, None)
+
+
+def test_trade_poll_schedule():
+    assert next_trade_poll_s(300, 1000, 5000) == 600            # full window: 60% of its span
+    assert next_trade_poll_s(300, 10, 5000) == 90               # never faster than 90 s
+    assert next_trade_poll_s(300, 1e6, 5000) == 3600            # never slower than an hour when full
+    assert next_trade_poll_s(120, 0, 3456) == 5000              # 200 trades at 3,456 a day
+    assert next_trade_poll_s(20, 0, 40) == 6 * 3600             # quiet pool: capped at 6 h
+    assert next_trade_poll_s(0, 0, None) == 6 * 3600
+
+
+def test_trade_burst():
+    assert trade_burst(3514, 12)                                # RBLX/USDC on Meteora, 12 Dec
+    assert not trade_burst(150, 12)
+    assert not trade_burst(3514, None)                          # never polled: already due

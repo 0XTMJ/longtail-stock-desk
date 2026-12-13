@@ -138,7 +138,7 @@ function VsHold({ pool, h, d, flagged }: { pool: string; h: LpVsHold | null; d: 
         Fees = your share of this pool (deposit ÷ (average liquidity + deposit)) × LP fee × the volume of the trades we marked. A concentrated
         position earns more fees and loses more to divergence. The hedged view is the same share of the 1-hour markouts: what is left after
         hedging the price move, the measure behind this page&apos;s verdict.
-        {flagged ? " CoinGecko's trades feed covers only part of this pool's reported volume, so fees here are understated." : ""}
+        {flagged ? " The trades we collected cover only part of this pool's reported volume (the trades endpoint returns the latest 300), so fees here are understated." : ""}
       </Sources>
     </Tile>
   );

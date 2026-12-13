@@ -419,20 +419,26 @@ async def task_pools(pool, cg: CoinGecko) -> tuple[int, dict]:
 
 
 _trade_due: dict[str, float] = {}
+_trade_tx: dict[str, float] = {}     # pool -> its 24h trade count in the snapshot seen at the last poll
 
 
 async def task_trades(pool, cg: CoinGecko) -> tuple[int, dict]:
-    """Poll trades for pools with recent activity. CoinGecko returns the latest 300 trades (24 h max), so the
-    next poll is scheduled at 60% of the time those 300 trades spanned: busy pools every few minutes, quiet
-    pools every 3 hours. Inserts are deduplicated on the trade id."""
+    """Poll trades for pools with recent activity. CoinGecko returns only the latest 300 trades (24 h max), so
+    each pool's next poll comes before 300 more can print: at 60% of the time a full window spanned, otherwise
+    at the time for ~200 trades at the pool's latest 24h trade count (6 h at most). A pool whose newer snapshot
+    shows 200+ more trades than at its last poll has turned busy and is polled at once. Inserts are deduplicated
+    on the trade id."""
     async with pool.connection() as conn:
         act = await (await conn.execute("""
             select distinct on (pool) pool, vol_h24, tx_h24 from pools where ts > now() - interval '26 hours'
             order by pool, ts desc""")).fetchall()
+    tx_of = {p: float(tx or 0) for p, _, tx in act}
     active = sorted([(p, v or 0) for p, v, tx in act if (v or 0) >= float(os.getenv("TRADES_MIN_VOL", "500")) or (tx or 0) >= 30],
                     key=lambda x: -x[1])
     now = time.time()
-    due = [p for p, _ in active if _trade_due.get(p, 0) <= now][:int(os.getenv("TRADES_PER_TICK", "3"))]
+    burst = {p for p, _ in active if OC.trade_burst(tx_of[p], _trade_tx.get(p))}
+    due = [p for p, _ in active if p in burst or _trade_due.get(p, 0) <= now]
+    due = sorted(due, key=lambda p: p not in burst)[:int(os.getenv("TRADES_PER_TICK", "3"))]   # bursts first
     n = full = 0
     for p in due:
         try:
@@ -441,16 +447,15 @@ async def task_trades(pool, cg: CoinGecko) -> tuple[int, dict]:
             log.warning("trades %s failed: %s", p, e)
             _trade_due[p] = time.time() + 600
             continue
-        if len(trades) >= 300:
-            full += 1
-            tss = [t["ts"] for t in trades if t["ts"]]
-            span = (max(tss) - min(tss)).total_seconds() if tss else 600
-            _trade_due[p] = time.time() + min(3600.0, max(90.0, 0.6 * span))
-        else:
-            _trade_due[p] = time.time() + 6 * 3600   # under 300 trades in 24 h: the next poll still sees them all
+        tss = [t["ts"] for t in trades if t["ts"]]
+        span = (max(tss) - min(tss)).total_seconds() if tss else 600
+        full += len(trades) >= OC.TRADES_WINDOW
+        _trade_due[p] = time.time() + OC.next_trade_poll_s(len(trades), span, tx_of[p])
+        _trade_tx[p] = tx_of[p]
         n += await insert_many(pool, "pool_trades", OC.TRADE_COLS, [[t[c] for c in OC.TRADE_COLS] for t in trades],
                                on_conflict="on conflict (trade_id) do nothing")
-    return n, {"active_pools": len(active), "polled": len(due), "saturated": full}
+    return n, {"active_pools": len(active), "polled": len(due), "saturated": full,
+               "bursts": len(burst & set(due))}
 
 
 _book_walked: dict[str, float] = {}

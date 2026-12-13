@@ -95,6 +95,26 @@ async def pool_trades(cg: CoinGecko, pool: str) -> list[dict]:
     return [parse_trade(t, pool) for t in (d.get("data") or []) if t.get("id")]
 
 
+TRADES_WINDOW = 300     # CoinGecko returns at most the latest 300 trades of a pool
+
+
+def next_trade_poll_s(n: int, span_s: float, tx_h24: float | None, cap_s: float = 6 * 3600) -> float:
+    """Seconds until a pool's next trades poll. A full window (300 trades) is re-polled at 60% of the time those
+    trades spanned. Otherwise the gap is the time the pool takes to print about 200 trades at its latest 24h
+    trade count, so a pool that turns busy is polled before trades fall out of the window; at most cap_s."""
+    if n >= TRADES_WINDOW:
+        return min(3600.0, max(90.0, 0.6 * span_s))
+    if tx_h24 and tx_h24 > 0:
+        return min(cap_s, max(90.0, 200 * 86400 / tx_h24))
+    return cap_s
+
+
+def trade_burst(tx_now: float | None, tx_at_poll: float | None, jump: float = 200) -> bool:
+    """True when a newer pool snapshot counts at least `jump` more 24h trades than the one seen at the last poll:
+    the pool has turned busy since, so poll it now rather than at its scheduled time."""
+    return tx_at_poll is not None and (tx_now or 0) - tx_at_poll >= jump
+
+
 # ---------------------------------------------------------------------------------------- Solana RPC
 def rpc_url() -> str:
     return os.getenv("SOLANA_RPC_URL", "").strip() or "https://api.mainnet-beta.solana.com"

@@ -53,8 +53,8 @@ export default async function Screen({ searchParams }: { searchParams: Promise<{
       {volHigh.length + volLow.length ? (
         <p className="max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
           <span className="text-foreground">Volume check.</span> On {volHigh.length} pools CoinGecko&apos;s reported 24h volume is more than
-          twice what its own trades feed shows for the same 24 hours{volLow.length ? <>, and on {volLow.length} less than half</> : null}. We keep
-          every trade the feed returns, so on those pools the markouts cover only part of the flow; fee APR uses the reported volume. Flagged
+          twice the trades we collected for the same 24 hours{volLow.length ? <>, and on {volLow.length} less than half</> : null}. CoinGecko&apos;s
+          trades endpoint returns only the latest 300, so a burst between polls is partly lost and on those pools the markouts cover only part of the flow; fee APR uses the reported volume. Flagged
           in the Vol check column; categories are unchanged.
         </p>
       ) : null}
@@ -77,7 +77,7 @@ export default async function Screen({ searchParams }: { searchParams: Promise<{
             <div className="table-frame">
               <table className="btst-table">
                 <thead>
-                  <tr><th>Pool · issuer · DEX</th><th>Liquidity</th><th>24h vol</th><th>Turnover</th><th>LP fee</th><th>Fee APR</th><th>Net APR</th><th>LVR</th><th>FV sources · band</th><th className="!text-left">Hedge</th><th>Capacity</th><th title="CoinGecko reported 24h volume ÷ its trades feed, same 24 hours">Vol check</th></tr>
+                  <tr><th>Pool · issuer · DEX</th><th>Liquidity</th><th>24h vol</th><th>Turnover</th><th>LP fee</th><th>Fee APR</th><th>Net APR</th><th>LVR</th><th>FV sources · band</th><th className="!text-left">Hedge</th><th>Capacity</th><th title="CoinGecko reported 24h volume ÷ the trades we collected, same 24 hours">Vol check</th></tr>
                 </thead>
                 <tbody>
                   {rs.map((r) => (
