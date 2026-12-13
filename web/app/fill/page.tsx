@@ -149,7 +149,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
           )}
         </Tile>
         <Tile title="Fillable size, best route">
-          <table className="btst-table">
+          <div className="table-wide"><table className="btst-table">
             <thead><tr><th>Within</th><th>Buy</th><th>Sell</th></tr></thead>
             <tbody>
               {[25, 50, 100].map((thr) => (
@@ -160,7 +160,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <Sources>Largest ladder size ($1k / $25k / $100k / $250k) whose best all-in cost is within the threshold of fair value.</Sources>
         </Tile>
         <Tile title="RFQ against the AMM">
@@ -307,7 +307,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
       <div className="grid gap-10 lg:grid-cols-2">
         <Tile title={`Same stock, other issuers, $${size.toLocaleString()}`}>
           {sibMap.length ? (
-            <table className="btst-table">
+            <div className="table-wide"><table className="btst-table">
               <thead><tr><th>Token</th><th>Issuer</th><th>Best buy</th><th>Best sell</th></tr></thead>
               <tbody>
                 {sibMap.map((s) => (
@@ -319,7 +319,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           ) : <Empty>{sibs.length > 1 ? "Other issuers' tokens have no recent quotes." : "No other issuer tokenizes this stock on Solana."}</Empty>}
         </Tile>
         <Tile title="Solana pools">

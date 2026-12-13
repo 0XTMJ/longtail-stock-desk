@@ -13,7 +13,9 @@ cd "$(dirname "$0")/.."
 APP="longtail-stock-desk"
 APP_DIR="/opt/$APP"
 DC="sudo -n docker compose -p $APP"
-run() { ssh -o BatchMode=yes "$SERVER" "$@"; }
+# Fail instead of hanging when the connection drops (no reply for 2 min).
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=4"
+run() { ssh $SSH_OPTS "$SERVER" "$@"; }
 case "${1:-deploy}" in
   init-env)
     run "sudo -n mkdir -p $APP_DIR/src && sudo -n chown -R \$(id -u):\$(id -g) $APP_DIR && cd $APP_DIR/src && \
@@ -26,7 +28,7 @@ case "${1:-deploy}" in
     ;;
   deploy)
     run "sudo -n mkdir -p $APP_DIR/src && sudo -n chown -R \$(id -u):\$(id -g) $APP_DIR"
-    rsync -az --delete --exclude .env --exclude '.env*.local' --exclude .env.tmp --exclude .deploy.env --exclude docker-compose.override.yml --exclude .venv --exclude .git \
+    rsync -az -e "ssh $SSH_OPTS" --delete --exclude .env --exclude '.env*.local' --exclude .env.tmp --exclude .deploy.env --exclude docker-compose.override.yml --exclude .venv --exclude .git \
           --exclude __pycache__ --exclude node_modules --exclude .next ./ "$SERVER:$APP_DIR/src/"
     run "cd $APP_DIR/src && test -f .env || { echo 'missing server .env: run scripts/deploy.sh init-env'; exit 1; }; \
          $DC up -d --build --remove-orphans && $DC ps"

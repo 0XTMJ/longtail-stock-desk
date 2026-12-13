@@ -108,7 +108,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
           ) : <Empty>No reference source lists {u}. Its tokens can only be valued against the issuer or the token&apos;s own trades.</Empty>}
         </Tile>
         <Tile title="By session, last 72 h">
-          <table className="btst-table">
+          <div className="table-wide"><table className="btst-table">
             <thead><tr><th>Session</th><th>Sources</th><th>Band</th><th>High conf.</th></tr></thead>
             <tbody>
               {sessRows.map((r) => (
@@ -120,7 +120,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <Sources>Medians over every minute in the window. Ostium drops out when its market is closed; issuer prices never vote.</Sources>
         </Tile>
       </div>
@@ -210,14 +210,14 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
 
       <div className="grid gap-10 lg:grid-cols-2">
         <Tile title="Is the price defined at all? Universe coverage now">
-          <table className="btst-table">
+          <div className="table-wide"><table className="btst-table">
             <thead><tr><th>Tier</th><th>Underlyings</th><th>Any reference</th><th>High-confidence FV</th></tr></thead>
             <tbody>
               {cov.map((c) => (
                 <tr key={c.tier}><td>{c.tier}</td><td>{c.names}</td><td>{c.with_fv} ({Math.round((c.with_fv / c.names) * 100)}%)</td><td>{c.high} ({Math.round((c.high / c.names) * 100)}%)</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <Sources>Tiers by tokenized 24h volume from CoinGecko RWA data: A = top 12 underlyings, B = next 40, C = every other name with a Solana token.</Sources>
           <CoinGeckoAttribution what="Universe and tiers" className="mt-1" />
           <div className="display mt-8 text-base text-foreground">Dispersion by tier and session (all minutes collected)</div>

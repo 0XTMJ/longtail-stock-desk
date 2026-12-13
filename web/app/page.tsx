@@ -216,7 +216,7 @@ export default async function Overview() {
       >
         <div className="grid gap-10 lg:grid-cols-2">
           <Tile title="Coverage by tier, now">
-            <table className="btst-table">
+            <div className="table-wide"><table className="btst-table">
               <thead><tr><th>Tier</th><th>Underlyings</th><th>Any reference</th><th>High-confidence</th></tr></thead>
               <tbody>
                 {cov.map((c) => (
@@ -228,7 +228,7 @@ export default async function Overview() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             <CoinGeckoAttribution what="Tiers by tokenized 24h volume" />
           </Tile>
           <div className="space-y-6 lg:pt-4">
