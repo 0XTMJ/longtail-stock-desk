@@ -358,8 +358,59 @@ export type LpStats = {
   by_size: Record<string, { n: number; volume: number; fee: number; edge0: number; mo_5m: number; mo_1h: number }> | null;
 };
 
+/** Venues with no LP behind the price (bonding curves, order books, proprietary market makers): same list as the screen in
+ * collector/derive.py. Their markouts still exist per pool, but they are not "LPs" and stay out of every LP count. */
+export const NON_LP_DEXES = ["pump-fun", "manifest", "zerofi", "raydium-launchlab", "meteora-dbc"];
+
 export async function lpList(): Promise<LpStats[]> {
-  return q<LpStats>(`select * from lp_stats where n_trades > 0 order by volume_usd desc nulls last limit 300`);
+  return q<LpStats>(
+    `select * from lp_stats where n_trades > 0 and coalesce(dex, '') <> all($1) order by volume_usd desc nulls last limit 300`,
+    [NON_LP_DEXES],
+  );
+}
+
+export type LpBucket = {
+  dim: "all" | "dex" | "size" | "age"; bucket: string; ord: number; n: number; rewarded: number; not_rewarded: number; break_even: number;
+  ahead: number; med_bps: number | null; p10_bps: number | null; p90_bps: number | null; worst_bps: number | null; best_bps: number | null;
+  volume: number | null;
+};
+
+/** How often LPs come out ahead, across every pool with a verdict, by DEX, current liquidity and pool age.
+ * bps = net LP P&L marked 1h after each trade ÷ pool volume, the same figure as the pool table. */
+export async function lpScoreboard(): Promise<LpBucket[]> {
+  return q<LpBucket>(
+    `with s as (
+       select s.dex, s.verdict, s.volume_usd, s.mo_1h_usd / nullif(s.volume_usd, 0) * 1e4 bps, p.reserve_usd,
+              extract(epoch from now() - p.created_at) / 86400 age_d
+       from lp_stats s
+       left join lateral (select reserve_usd, created_at from pools where pools.pool = s.pool order by ts desc limit 1) p on true
+       where s.n_trades > 0 and s.verdict <> 'insufficient data' and coalesce(s.dex, '') <> all($1)),
+     b as (
+       select 'all' dim, 'All pools' bucket, 0 ord, s.* from s
+       union all select 'dex', coalesce(dex, 'unknown'), 0, s.* from s
+       union all select 'size',
+         case when reserve_usd is null then 'unknown' when reserve_usd < 1e4 then 'under $10k' when reserve_usd < 1e5 then '$10k–$100k'
+              when reserve_usd < 1e6 then '$100k–$1M' else '$1M and over' end,
+         case when reserve_usd is null then 9 when reserve_usd < 1e4 then 1 when reserve_usd < 1e5 then 2 when reserve_usd < 1e6 then 3 else 4 end,
+         s.* from s
+       union all select 'age',
+         case when age_d is null then 'unknown' when age_d < 30 then 'under 1 month' when age_d < 90 then '1–3 months'
+              when age_d < 365 then '3–12 months' else 'over a year' end,
+         case when age_d is null then 9 when age_d < 30 then 1 when age_d < 90 then 2 when age_d < 365 then 3 else 4 end,
+         s.* from s)
+     select dim, bucket, ord, count(*)::int n,
+            count(*) filter (where verdict = 'rewarded')::int rewarded,
+            count(*) filter (where verdict = 'not rewarded')::int not_rewarded,
+            count(*) filter (where verdict = 'break-even')::int break_even,
+            count(*) filter (where bps > 0)::int ahead,
+            percentile_cont(0.5) within group (order by bps) med_bps,
+            percentile_cont(0.1) within group (order by bps) p10_bps,
+            percentile_cont(0.9) within group (order by bps) p90_bps,
+            min(bps) worst_bps, max(bps) best_bps, sum(volume_usd) volume
+     from b group by dim, bucket, ord
+     order by case dim when 'all' then 0 when 'dex' then 1 when 'size' then 2 else 3 end, ord, count(*) desc, bucket`,
+    [NON_LP_DEXES],
+  );
 }
 
 export async function lpPool(pool: string): Promise<LpStats | null> {

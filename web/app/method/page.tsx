@@ -85,6 +85,9 @@ export default function Method() {
           <li>Fees read onchain: Orca Whirlpool fee_rate and protocol share, Raydium CLMM AmmConfig trade/protocol/fund rates, Meteora DLMM base fee (base_factor × bin_step; the variable fee is excluded, so fees are a floor). Raydium AMM v4 and PumpSwap use their published fixed fees.</li>
           <li>Verdict: 90% bootstrap CI of the summed 1-hour markouts; rewarded if the CI is above 0, not rewarded if below, break-even otherwise; no verdict under 30 marked trades.</li>
           <li>Returns are pool-level (all LPs aggregated) and per $ of average liquidity, annualised over the observed window.</li>
+          <li>Only venues with LPs count: bonding curves (pump.fun, Raydium LaunchLab, Meteora DBC), order books (Manifest) and proprietary market makers (ZeroFi) are left out of the LP counts, the scoreboard and the screen.</li>
+          <li>Scoreboard: pools with a verdict, grouped by DEX, latest liquidity or pool age (CoinGecko pool creation time). &ldquo;Ahead&rdquo; = summed 1-hour markout above zero (point estimate, no interval); median, p10, p90, worst and best of net markout ÷ pool volume, in bps.</li>
+          <li>Fee APR (screen) = 24h volume × 365 × LP fee ÷ liquidity: the headline a pool page shows, before adverse selection. Net APR is after markouts.</li>
           <li>LVR = σ²/8 per year of pool value (constant product), σ from minute FV returns; capacity at a 10% fee-APR hurdle; hedge venue = deepest perp with ≥ $1M daily volume.</li>
         </ul>
       </Tile>

@@ -52,3 +52,10 @@ export const routeLabel = (r: string) => {
   const p = rest.length ? rest[rest.length - 1]! : null;
   return venueLabel(v!, p).replace("Jupiter Ultra → ?", "Jupiter Ultra (best route)");
 };
+
+/** Display name for a CoinGecko onchain DEX id; unknown ids are shown as they come. */
+const DEX_LABELS: Record<string, string> = {
+  "raydium-clmm": "Raydium CLMM", raydium: "Raydium AMM", orca: "Orca", meteora: "Meteora", "meteora-dlmm-pro": "Meteora DLMM Pro",
+  pumpswap: "PumpSwap", byreal: "Byreal", hadron: "Hadron", "pancakeswap-v3-solana": "PancakeSwap v3",
+};
+export const dexLabel = (id: string | null | undefined) => (id ? DEX_LABELS[id] ?? id : "unknown");

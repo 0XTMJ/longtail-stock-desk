@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { CoinGeckoAttribution, Sources } from "@/components/attribution";
 import { LpChart } from "@/components/lp-chart";
-import { Empty, PageHeader, Pill, Stat, StatRow, Tile } from "@/components/ui";
-import { ago, compactUsd, shortAddr } from "@/lib/fmt";
-import { lpCumulative, lpList, lpPool, poolMeta, type LpStats } from "@/lib/queries";
+import { Empty, PageHeader, Pill, Seg, Stat, StatRow, Tile } from "@/components/ui";
+import { ago, compactUsd, dexLabel, shortAddr } from "@/lib/fmt";
+import { lpCumulative, lpList, lpPool, lpScoreboard, poolMeta, type LpBucket, type LpStats } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -46,10 +46,62 @@ function Split({ title, data }: { title: string; data: LpStats["by_session"] }) 
   );
 }
 
-export default async function LpPage({ searchParams }: { searchParams: Promise<{ pool?: string }> }) {
+const sbps = (v: number | null | undefined) => (v == null || !isFinite(v) ? "–" : `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v).toFixed(1)}`);
+const BY: [LpBucket["dim"], string, string][] = [["dex", "DEX", "DEX"], ["size", "liquidity", "Liquidity now"], ["age", "pool age", "Pool age"]];
+
+/** Market-wide: how often LPs come out ahead, and by how much, split by DEX, pool size or pool age. */
+function Scoreboard({ rows, by }: { rows: LpBucket[]; by: LpBucket["dim"] }) {
+  const all = rows.find((r) => r.dim === "all");
+  if (!all || !all.n) return null;
+  const rs = rows.filter((r) => r.dim === by);
+  const head = BY.find(([k]) => k === by)?.[2] ?? "Bucket";
+  return (
+    <Tile
+      id="scoreboard"
+      title="Scoreboard: which pools pay their LPs"
+      right={<Seg label="Split by" items={BY.map(([k, l]) => ({ href: `/lp?by=${k}#scoreboard`, label: `by ${l}`, active: k === by }))} />}
+    >
+      <StatRow className="mb-6">
+        <Stat label="Pools with a verdict" value={all.n} sub="30 or more marked trades" />
+        <Stat label="Rewarded / not" value={<>{all.rewarded} <span className="text-faint">/</span> {all.not_rewarded}</>} sub={`90% interval above / below zero; ${all.break_even} can't be told from zero`} />
+        <Stat label="Ahead on the point estimate" value={`${all.ahead} (${Math.round((all.ahead / all.n) * 100)}%)`} sub="net LP P&L marked 1h > 0" />
+        <Stat label="Median pool" value={`${sbps(all.med_bps)} bps`} sub={`of volume · p10 ${sbps(all.p10_bps)} · p90 ${sbps(all.p90_bps)}`} />
+        <Stat label="Worst / best pool" value={<>{sbps(all.worst_bps)} <span className="text-faint">/</span> {sbps(all.best_bps)}</>} sub="bps of volume" />
+      </StatRow>
+      <div className="table-wide"><table className="btst-table">
+        <thead><tr><th>{head}</th><th>Pools</th><th>Rewarded</th><th>Not rewarded</th><th>Break-even</th><th>Ahead</th><th>Median bps</th><th>p10 · p90</th><th>Worst · best</th><th>Volume</th></tr></thead>
+        <tbody>
+          {rs.map((r) => (
+            <tr key={r.bucket}>
+              <td>{by === "dex" ? dexLabel(r.bucket) : r.bucket}</td>
+              <td>{r.n}</td>
+              <td className={r.rewarded ? "text-green" : ""}>{r.rewarded}</td>
+              <td className={r.not_rewarded ? "text-red" : ""}>{r.not_rewarded}</td>
+              <td>{r.break_even}</td>
+              <td>{Math.round((r.ahead / r.n) * 100)}%</td>
+              <td className={r.med_bps == null ? "" : r.med_bps >= 0 ? "text-green" : "text-red"}>{sbps(r.med_bps)}</td>
+              <td>{sbps(r.p10_bps)} · {sbps(r.p90_bps)}</td>
+              <td>{sbps(r.worst_bps)} · {sbps(r.best_bps)}</td>
+              <td>{compactUsd(r.volume)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+      <Sources>
+        Every pool with a verdict (30+ trades marked 1h later). bps = net LP P&L marked 1h after each trade ÷ the pool&apos;s volume. A win rate alone
+        says little: look at the median and the tails. Bonding curves (pump.fun, LaunchLab, Meteora DBC), order books (Manifest) and proprietary
+        market makers (ZeroFi) have no LPs and are left out. Meteora DLMM fees are the base fee only, so Meteora results are a floor. Liquidity is
+        the pool&apos;s latest; age from CoinGecko&apos;s pool creation time.
+      </Sources>
+    </Tile>
+  );
+}
+
+export default async function LpPage({ searchParams }: { searchParams: Promise<{ pool?: string; by?: string }> }) {
   const sp = await searchParams;
-  const list = await lpList();
   if (!sp.pool) {
+    const [list, board] = await Promise.all([lpList(), lpScoreboard()]);
+    const by = (BY.find(([k]) => k === sp.by)?.[0] ?? "dex") as LpBucket["dim"];
     return (
       <div className="space-y-12">
         <PageHeader title="Do LPs get rewarded?" kicker="Q3 · trade-level LP P&L">
@@ -57,6 +109,7 @@ export default async function LpPage({ searchParams }: { searchParams: Promise<{
           1 hour later. Fee income minus adverse selection, per pool, with a bootstrap confidence interval and a verdict (no verdict on
           fewer than 30 marked trades).
         </PageHeader>
+        <Scoreboard rows={board} by={by} />
         <Tile title="Pools with trades, by volume">
           {list.length ? (
             <div className="table-frame">

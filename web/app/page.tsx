@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { CoinGeckoAttribution, Sources } from "@/components/attribution";
 import { Cost, Lead, PageHeader, Pill, Section, Stat, StatRow, Tile, Venue } from "@/components/ui";
-import { ago, compactUsd } from "@/lib/fmt";
+import { ago, compactUsd, dexLabel } from "@/lib/fmt";
 import { VENUES } from "@/lib/venues";
-import { dataCounts, fillMap, freshness, fvCoverage, lpList, routerShare, screen, titanH2H, universeCounts } from "@/lib/queries";
+import { dataCounts, fillMap, freshness, fvCoverage, lpList, lpScoreboard, routerShare, screen, titanH2H, universeCounts } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +33,8 @@ const CATS: [string, string, string][] = [
 ];
 
 export default async function Overview() {
-  const [uc, dc, fresh, map, share, h2h, cov, lps, scr] = await Promise.all([
-    universeCounts(), dataCounts(), freshness(), fillMap(25000), routerShare(), titanH2H(3), fvCoverage(), lpList(), screen(),
+  const [uc, dc, fresh, map, share, h2h, cov, lps, scr, board] = await Promise.all([
+    universeCounts(), dataCounts(), freshness(), fillMap(25000), routerShare(), titanH2H(3), fvCoverage(), lpList(), screen(), lpScoreboard(),
   ]);
   const pct = (v: number | null) => (v == null ? "–" : `${Math.round(v * 100)}%`);
   const USABLE_BPS = 1000;
@@ -70,6 +70,8 @@ export default async function Overview() {
   const judged = lps.filter((p) => !p.verdict.startsWith("insufficient"));
   const nVerdict = (v: string) => judged.filter((p) => p.verdict === v).length;
   const topPools = lps.filter((p) => p.n_marked > 0).slice(0, 8);
+  // The DEX whose pools most often pay their LPs (at least 10 pools with a verdict), for one line of the lead.
+  const bestDex = board.filter((b) => b.dim === "dex" && b.n >= 10).sort((a, b) => b.rewarded / b.n - a.rewarded / a.n)[0];
   const bpsOf = (pnl: number | null | undefined, vol: number | null | undefined) => (pnl == null || !vol ? null : (pnl / vol) * 1e4);
 
   const cat = (k: string) => scr.filter((r) => r.category === k);
@@ -254,11 +256,12 @@ export default async function Overview() {
       <Section
         n="03"
         kicker="Do LPs get rewarded?"
-        right={<Link className="link" href="/lp">Open LP P&amp;L →</Link>}
+        right={<><Link className="link" href="/lp#scoreboard">Scoreboard by DEX →</Link> <Link className="link ml-4" href="/lp">Open LP P&amp;L →</Link></>}
         lead={
           <Lead value={nVerdict("rewarded")} unit={`/ ${judged.length}`}>
             pools with enough marked trades paid their LPs after adverse selection (1-hour markouts, 90% bootstrap interval above zero).
             {` ${nVerdict("not rewarded")} lost money to informed flow; ${nVerdict("break-even")} can't be told apart from zero.`}
+            {bestDex ? ` ${dexLabel(bestDex.bucket)} pools do best: ${bestDex.rewarded} of ${bestDex.n} rewarded, ${bestDex.not_rewarded} not.` : ""}
           </Lead>
         }
       >
