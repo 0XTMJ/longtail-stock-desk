@@ -343,7 +343,7 @@ async def task_lp_stats(pool) -> tuple[int, dict]:
 
 def volume_check(cg_vol: float | None, collected: float | None, floor: float = 1000.0, x: float = 2.0) -> tuple[float | None, str | None]:
     """CoinGecko 24h volume / collected trade volume, and a flag when they differ by more than x (either side >= floor).
-    We store every trade the feed returns; the feed holds only the latest 300, so a gap means a burst passed between polls."""
+    We store every trade the feed returns. A gap means a burst passed between polls (the feed holds only the latest 300) or, on steady pools, the feed holds fewer trades than the venue reports."""
     if cg_vol is None or collected is None or max(cg_vol, collected) < floor:
         return None, None
     if collected <= 0:
@@ -395,7 +395,7 @@ async def _screen(pool) -> int:
             left join hedge on hedge.u = u.underlying
             left join xo on xo.mint = lp.mint
             left join vc on vc.pool = lp.pool
-            where coalesce(lp.reserve_usd, 0) >= 1000 and lp.dex not in ('pump-fun', 'manifest', 'zerofi', 'raydium-launchlab', 'meteora-dbc')""")
+            where coalesce(lp.reserve_usd, 0) >= 1000 and lp.dex not in ('pump-fun', 'manifest', 'zerofi', 'hadron', 'raydium-launchlab', 'meteora-dbc', 'stonkfun')""")
         rows = await cur.fetchall()
     out = []
     for (p, mint, und, sym, iss, dex, name, liq, vol, fee_lp, net_apr, verd, nsrc, band, sigma, hv, hvol, xo, nmk, s_vol, vol_tr) in rows:

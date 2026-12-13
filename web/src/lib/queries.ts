@@ -392,7 +392,7 @@ export async function lpVsHold(pool: string): Promise<LpVsHold | null> {
 
 /** Venues with no LP behind the price (bonding curves, order books, proprietary market makers): same list as the screen in
  * collector/derive.py. Their markouts still exist per pool, but they are not "LPs" and stay out of every LP count. */
-export const NON_LP_DEXES = ["pump-fun", "manifest", "zerofi", "raydium-launchlab", "meteora-dbc"];
+export const NON_LP_DEXES = ["pump-fun", "manifest", "zerofi", "hadron", "raydium-launchlab", "meteora-dbc", "stonkfun"];
 
 export async function lpList(): Promise<LpStats[]> {
   return q<LpStats>(

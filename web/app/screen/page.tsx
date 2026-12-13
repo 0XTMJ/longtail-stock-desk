@@ -53,8 +53,8 @@ export default async function Screen({ searchParams }: { searchParams: Promise<{
       {volHigh.length + volLow.length ? (
         <p className="max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
           <span className="text-foreground">Volume check.</span> On {volHigh.length} pools CoinGecko&apos;s reported 24h volume is more than
-          twice the trades we collected for the same 24 hours{volLow.length ? <>, and on {volLow.length} less than half</> : null}. CoinGecko&apos;s
-          trades endpoint returns only the latest 300, so a burst between polls is partly lost and on those pools the markouts cover only part of the flow; fee APR uses the reported volume. Flagged
+          twice the trades we collected for the same 24 hours{volLow.length ? <>, and on {volLow.length} less than half</> : null}. Either a burst
+          passed between polls (the trades endpoint returns only the latest 300) or, on steady pools, CoinGecko&apos;s trades feed holds fewer trades than the venue reports; either way the markouts cover only part of the flow; fee APR uses the reported volume. Flagged
           in the Vol check column; categories are unchanged.
         </p>
       ) : null}
