@@ -35,16 +35,18 @@ export default function Method() {
           value independent of any one venue. Data provided by{" "}
           <a className="link" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko</a>.
         </p>
-        <table className="btst-table">
+        <div className="table-wide"><table className="btst-table">
           <thead><tr><th>Endpoint</th><th className="!text-left">What it drives</th></tr></thead>
           <tbody>{CG.map(([e, w]) => <tr key={e}><td className="!static w-[45%] !whitespace-normal break-all !font-mono !text-xs">{e}</td><td className="whitespace-normal text-left">{w}</td></tr>)}</tbody>
-        </table>
+        </table></div>
       </Tile>
 
       <Tile title="Fair value: a consensus that does not trust any single source">
         <ol className="max-w-[80ch] list-decimal space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:font-mono marker:text-faint">
           <li>One price per independent source and minute (table below). Venues without a live two-sided book, or with stale timestamps, are dropped.</li>
-          <li>Collision filter: a price outside [median ÷ 1.5, median × 1.5] is another asset sharing the ticker or a dead market.</li>
+          <li>Collision filter: a price more than 3× away from the underlying&apos;s stock price (Jupiter&apos;s stock reference, which never votes) is a
+            different asset with the same ticker, such as a crypto coin listed as F, ON, LIT or SUI. Then a price outside [median ÷ 1.5, median × 1.5]
+            of the rest is another asset sharing the ticker or a dead market.</li>
           <li>MAD filter: drop prices further than max(5 × 1.4826 × MAD, 50 bps) from the median of the survivors.</li>
           <li>Liquidity-weighted median of the survivors, weight = log10(1 + 24h notional volume).</li>
           <li>Confidence: high with ≥ 3 survivors, low with 1–2. Costs in bps are only shown against a high-confidence FV ("unknown, never 0").</li>

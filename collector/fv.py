@@ -3,8 +3,11 @@
 Public, simplified method (documented on /method):
   1. One price per independent source (venue). Perp DEX mids, issuer reference prices, CEX perps.
      A source without a live two-sided book, or whose venue timestamp is stale, is dropped.
-  2. Collision filter: drop prices more than COLLISION_X away from the raw median (another asset sharing
-     the ticker, or a dead market quoting an old price).
+  2. Collision filter: drop prices more than REF_ANCHOR_X away from the underlying's stock price (the Jupiter
+     stockData reference, which never votes) -- a perp listing a crypto coin with the same ticker (F, C, ON, LIT,
+     SUI...) -- then prices more than COLLISION_X away from the raw median of the rest (another asset sharing the
+     ticker, or a dead market quoting an old price). The reference check catches the case where every voting
+     source is the same wrong asset, which a median alone cannot.
   3. MAD filter: drop prices further than max(MAD_K x 1.4826 x MAD, MAD_FLOOR_BPS) from the median of survivors.
   4. Liquidity-weighted median of survivors (weight = log10(1 + 24h notional volume), at least 1).
   5. Confidence: "high" with >= MIN_SOURCES survivors, "low" with 1-2, "none" with 0.
@@ -20,6 +23,7 @@ from typing import Iterable
 from zoneinfo import ZoneInfo
 
 COLLISION_X = 1.5          # price outside [median / 1.5, median x 1.5] -> collision / dead market
+REF_ANCHOR_X = 3.0         # price outside [stock ref / 3, stock ref x 3] -> different asset (wide: refs lag, pre-IPO marks are loose)
 MAD_K = 5.0
 MAD_FLOOR_BPS = 50.0
 MIN_SOURCES = 3
@@ -102,7 +106,20 @@ def consensus(prices: Iterable[SourcePx]) -> FV:
     refs = [p for p in prices if p.kind == "reference"]
     prices = [p for p in prices if p.kind != "reference"]
     report = []
+    anchor = _median([p.price for p in refs]) if refs else None
+    if anchor:
+        same = []
+        for p in prices:
+            r = p.price / anchor
+            if r > REF_ANCHOR_X or r < 1 / REF_ANCHOR_X:
+                report.append({"source": p.source, "price": p.price, "kind": p.kind, "kept": False, "reason": "collision",
+                               "vs": "reference", "dev_bps": (r - 1) * 1e4})
+            else:
+                same.append(p)
+        prices = same
     if not prices:
+        for p in refs:
+            report.append({"source": p.source, "price": p.price, "kind": p.kind, "kept": False, "reason": "reference_only"})
         return FV(None, None, 0, "none", report)
     med0 = _median([p.price for p in prices])
     kept = []
