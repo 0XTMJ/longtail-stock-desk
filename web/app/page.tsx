@@ -37,6 +37,7 @@ export default async function Overview() {
     universeCounts(), dataCounts(), freshness(), fillMap(25000), routerShare(), titanH2H(3), fvCoverage(), lpList(), screen(),
   ]);
   const pct = (v: number | null) => (v == null ? "–" : `${Math.round(v * 100)}%`);
+  const USABLE_BPS = 1000;
   const med = (xs: number[]) => {
     const s = [...xs].sort((a, b) => a - b);
     return s.length ? s[Math.floor(s.length / 2)]! : null;
@@ -46,8 +47,10 @@ export default async function Overview() {
       const rs = map.filter((r) => r.quoted && r.issuer_name === iss);
       return {
         iss, n: rs.length, routed: rs.filter((r) => r.any_route).length,
-        buy: med(rs.map((r) => r.best_buy).filter((v): v is number => v != null)),
-        sell: med(rs.map((r) => r.best_sell).filter((v): v is number => v != null)),
+        // Median over tokens with a usable route (best cost within USABLE_BPS); thin = only routes beyond it.
+        buy: med(rs.map((r) => r.best_buy).filter((v): v is number => v != null && v <= USABLE_BPS)),
+        sell: med(rs.map((r) => r.best_sell).filter((v): v is number => v != null && v <= USABLE_BPS)),
+        thin: rs.filter((r) => r.best_buy != null && r.best_buy > USABLE_BPS).length,
         rfqOnly: rs.filter((r) => r.rfq_buy != null && r.amm_buy == null).length,
         tail: rs.filter((r) => r.tier === "C").length,
       };
@@ -105,19 +108,22 @@ export default async function Overview() {
           <Tile title="By issuer: median best all-in cost against fair value at $25k">
             <div className="table-wide">
               <table className="btst-table">
-                <thead><tr><th>Issuer</th><th>Tokens quoted</th><th>With a route</th><th>RFQ-only</th><th>Buy, bps</th><th>Sell, bps</th></tr></thead>
+                <thead><tr><th>Issuer</th><th>Tokens quoted</th><th>With a route</th><th>RFQ-only</th><th>Thin only</th><th>Buy, bps</th><th>Sell, bps</th></tr></thead>
                 <tbody>
                   {issuers.map((x) => (
                     <tr key={x.iss}>
                       <td className="!static max-w-[11rem] !whitespace-normal">{x.iss}</td>
                       <td>{x.n}{x.tail ? <span className="text-faint"> ({x.tail} tail)</span> : null}</td>
-                      <td>{Math.round((x.routed / x.n) * 100)}%</td><td>{x.rfqOnly}</td><td><Cost v={x.buy} /></td><td><Cost v={x.sell} /></td>
+                      <td>{Math.round((x.routed / x.n) * 100)}%</td><td>{x.rfqOnly}</td><td>{x.thin}</td><td><Cost v={x.buy} /></td><td><Cost v={x.sell} /></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <Sources>Latest quote per token and route (13 h window). Tail = tier C. Median over tokens with a high-confidence fair value.</Sources>
+            <Sources>
+              Latest quote per token and route (13 h window). Tail = tier C. Costs are medians over tokens with a high-confidence fair value and a
+              route within 1,000 bps; thin only = tokens whose best $25k buy costs more than that (a pool too small for the order).
+            </Sources>
           </Tile>
           <Tile title="Who wins Jupiter Ultra's routing, last 24 h">
             <RouterBars rows={share} />

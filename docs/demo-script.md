@@ -1,11 +1,12 @@
 # Demo script (3:00)
 
 Recording: 1440×900 browser, the site's default light theme, wallet extension installed with ~$20 USDC for the live fill.
+Record on a weekday in US market hours (Mon 14 or Tue 15 Dec): JupiterZ RFQ quotes about six times as many names as at weekends.
 Numbers in [brackets] are read off the live site on the day; do not script them in advance.
 
 ## 0:00–0:15 · The question
 Overview page.
-> "CoinGecko tracks over a thousand tokenized assets; 786 of them have a Solana token, and most barely trade.
+> "CoinGecko tracks over a thousand tokenized assets; 787 of them have a Solana token, and most barely trade.
 > If you want to buy one, where do you actually get filled, is the price even well defined, and does anyone get paid to provide liquidity?"
 
 Read the headline (the lead finding), then scroll the four numbered sections, 01 to 04, one per question. Stop on the fill map in 01: "every row is a token, every cell an all-in cost against a fair value we build ourselves."
@@ -18,11 +19,13 @@ Optional (if time): the **Titan against Jupiter** table in 01: "paired quotes: T
 4. Scroll to **Live executable quote**, connect wallet, **sign a small buy**. Show the success line, click through to `/receipts`: quoted vs executed vs FV.
 
 ## 1:00–1:40 · Is the price right (`/consistency`)
-1. NVDA reference stack: "[n] independent sources: four Hyperliquid builder dexes, Lighter, Aster, Pacifica, Ostium and [k] CEX perps from CoinGecko's derivatives feed folded into one. Band [b] bps." Point at a rejected source ("collision": a dead market still quoting an old price).
-2. Pick a long-tail name (e.g. **CRDO**): "two or three sources, a wider band: we refuse to quote a cost in bps against a low-confidence fair value."
-3. Coverage table: "[p]% of tier-C names have no defined price at all."
-4. Weekend scoreboard: "which source's Sunday-night price called Monday's open: [winner], [error] bps; Friday's close missed by [naive] bps."
-5. One line on units: "CoinGecko trade prices for these Token-2022 tokens are per raw unit; NVDAx reads +29 bps rich until you apply the onchain multiplier."
+1. NVDA reference stack: "[n] independent sources: Hyperliquid builder dexes, Lighter, Aster, Pacifica, Ostium and CEX perps from CoinGecko's derivatives feed folded into one. Band [b] bps."
+2. Open **LIT**: "every perp venue lists a crypto coin called LIT, so the sources agree with each other at about $2 while the stock is about $54. A median can't see that; we check every source against the stock's own price, so LIT gets no fair value instead of a wrong one." (Same story in one line: CL is crude oil on every venue, so Colgate has no fair value.)
+3. Pick a long-tail name (e.g. **CRDO**): "two or three sources, a wider band: we refuse to quote a cost in bps against a low-confidence fair value."
+4. Cross-issuer gaps on NVDA: "four issuers, all within [g] bps of fair value; a token with no real pool says 'no clean quote' rather than a fake gap."
+5. Coverage table: "[p]% of tier-C names have no defined price at all."
+6. Weekend scoreboard: "which source's Sunday-night price called Monday's open: [winner], [error] bps; Friday's close missed by [naive] bps."
+7. One line on units: "CoinGecko trade prices for these Token-2022 tokens are per raw unit; NVDAx reads +29 bps rich until you apply the onchain multiplier."
 
 ## 1:40–2:30 · Does LP pay (`/lp`, `/screen`)
 1. `/lp`, the NVDAx Raydium CLMM pool: cumulative chart. "Fees [f], adverse selection [a], net [n] with a 90% CI; weekends/overnight are [worse/better]."

@@ -1,7 +1,7 @@
 # Long-Tail Stock Desk
 
 **Where do you get filled on tokenized stocks on Solana, is the price even well defined, and does providing liquidity pay?**
-Across every tokenized stock and ETF in CoinGecko's RWA universe that has a Solana token (786 underlyings, 1,103 mints, 13+ issuers), from NVDA down to the long tail.
+Across every tokenized stock and ETF in CoinGecko's RWA universe that has a Solana token (787 underlyings, 1,104 mints, 13 issuers), from NVDA down to the long tail.
 
 Built for the CoinGecko API × Superteam **Long Tail** hackathon, Trading & Financial Markets track (1–15 Dec 2026).
 
@@ -17,7 +17,7 @@ Built for the CoinGecko API × Superteam **Long Tail** hackathon, Trading & Fina
 | Question | Page | How |
 | --- | --- | --- |
 | **Where do you get filled?** | `/fill` | Every route (Jupiter Metis AMM routing, Jupiter Ultra incl. JupiterZ RFQ, Titan DART / Gateway, the Manifest order book) quoted on a $1k–$250k ladder, both sides, priced **all-in against a multi-source fair value**. Fillable size within 25/50/100 bps, where RFQ overtakes the AMM, cost by session, cheaper sibling tokens from other issuers, and a **live quote you sign in your own wallet**. |
-| **Are the prices consistent?** | `/consistency` | A consensus fair value per underlying per minute from perp DEXs (Hyperliquid HIP-3 builder dexes, Lighter, Aster, Pacifica, Ostium) and CEX perps (CoinGecko derivatives linked by `rwa_id`), with collision and MAD rejection. Per-source deviations, band by session, universe coverage (how many names have a defined price at all), cross-issuer gaps, and a **weekend price-discovery scoreboard** (which source's weekend price best predicted the Monday 14 Dec open). |
+| **Are the prices consistent?** | `/consistency` | A consensus fair value per underlying per minute from perp DEXs (Hyperliquid HIP-3 builder dexes, Lighter, Aster, Pacifica, Ostium) and CEX perps (CoinGecko derivatives linked by `rwa_id`), with collision rejection (against the stock's own price; commodity tickers excluded) and MAD rejection. Per-source deviations, band by session, universe coverage (how many names have a defined price at all), cross-issuer gaps, and a **weekend price-discovery scoreboard** (which source's weekend price best predicted the Monday 14 Dec open). |
 | **Do LPs get rewarded?** | `/lp` | Every swap in every tokenized-stock pool (CoinGecko onchain trades) marked against FV at the trade, +1 m, +5 m and +1 h. Fees vs adverse selection, by session and trade size, 90% bootstrap CI, verdict (none under 30 trades). Pool fees read **onchain**. |
 | **Where does LP make sense?** | `/screen` | Every pool with ≥ $1k liquidity: net LP return after markouts, fee APR vs perp-implied LVR, FV quality, hedge venue, capacity at a 10% hurdle, RFQ competition, one-line reason, sorted into *LP hedged / LP unhedged / avoid / liquidity without flow*. |
 | **Do the quotes hold?** | `/receipts` | Real swaps signed from the fill desk: quoted vs executed vs FV. |
@@ -45,12 +45,15 @@ Client: [`common/coingecko.py`](common/coingecko.py) (Pro key → `pro-api`; wit
 - **Onchain reads.** Token-2022 **scaled-UI-amount multipliers** for every mint (`getMultipleAccounts`, jsonParsed), using the new multiplier once its effective timestamp passes; pool **fee configs decoded from account data** for Orca Whirlpool, Raydium CLMM (via `AmmConfig`) and Meteora DLMM.
 - **Solana venues as data.** Jupiter (Metis, Ultra / JupiterZ RFQ), Titan (DART, Gateway), Manifest order books for every universe market, Pacifica (Solana perp DEX) as a fair-value source and hedge venue.
 
-## Findings so far (live numbers on the site)
+## Findings so far (snapshot 13 Dec 2026; live numbers on the site)
 
-- **Ondo's long tail is RFQ-only and fills tight.** Jupiter's AMM router reports Ondo long-tail tokens (e.g. CRDOon, TSMon) as "not tradable", yet JupiterZ RFQ fills them at $25k–$250k with near-zero price impact (MUON: ~13 bps all-in at $25k including Ultra's 10 bps fee).
+- **Ondo's long tail is RFQ-only and fills tight.** Jupiter's AMM router reports Ondo long-tail tokens (e.g. CRDOon, TSMon) as "not tradable", yet JupiterZ RFQ fills them at $25k–$250k with near-zero price impact (MUON: a median 17–21 bps all-in at $25k in US hours, including Ultra's 10 bps fee).
 - **Units are a trap.** CoinGecko onchain trade amounts and prices for Token-2022 scaled-UI tokens are per raw (pre-scaled) unit: NVDAx (multiplier 1.0028) trades read +29 bps above fair value before correction and +1 bps after; MCDx (1.026) +279 bps. Jupiter Ultra's `outAmount` is net of its 10 bps fee while Metis quotes carry none: comparing them raw makes RFQ look worse than it is.
 - **Jupiter's stock price is one lagging feed.** The `stockData.price` on xStocks, Ondo and Backpack tokens is identical across issuers and trailed the perp consensus by ~80 bps during a fast NVDA move, so it is shown for comparison but never votes.
-- **Titan's aggregator out-routes Jupiter's AMM router; JupiterZ RFQ wins the big tickets.** Paired quotes (same token, side and size within 3 minutes, tier A): Titan Gateway is cheaper than Jupiter Metis in roughly two thirds to four fifths of pairs at every size, and level with Jupiter Ultra at $1k–$25k. From $100k Ultra wins about two pairs in three, by hundreds of bps, because JupiterZ market makers fill size that no AMM route can (Titan's RFQ providers were not enabled on our key). Live table on the overview.
+- **Titan's aggregator out-routes Jupiter's AMM router; JupiterZ RFQ wins the big tickets.** Paired quotes over 3 days (same token, side and size within 3 minutes, tier A, ~9,000 requests): Titan Gateway is cheaper than Jupiter Metis in 72–87% of pairs at every size (median 4–23 bps cheaper), and slightly ahead of Jupiter Ultra at $1k–$25k (cheaper in 56–70% of pairs, by a median 4–8 bps). From $100k Ultra wins most pairs (Titan cheaper in only 35–47%), by a median 26–287 bps, because JupiterZ market makers fill size that no AMM route can (Titan's RFQ providers were not enabled on our key). Live table on the overview.
+- **RFQ goes quiet at weekends.** JupiterZ returned a $25k quote for 939 tokens on Friday 11 Dec and for 174 and 141 on Saturday and Sunday. The overview's headline ("RFQ beats the AMM on N names") moves with the calendar, so read it on a weekday.
+- **Tickers collide, and a median can't see it.** On perp venues F, C, ON, LIT, NEAR, SUI, STX and BB are crypto coins, CL and BZ are WTI and Brent crude, and Hong Kong listings quote in HKD. When every venue lists the same wrong asset, the sources agree with each other: LIT, NEAR and SUI had *high-confidence* fair values at the coin's price. The fair value now rejects any source more than 3× from the stock's own price and never takes a commodity ticker: 18 underlyings caught, plus Colgate (CL), Kanzhun (BZ) and Planet Labs (PL), which now have no fair value rather than a wrong one.
+- **One bad route breaks a naive best price.** Titan Gateway returns routes priced at 17× to 1,240× fair value for six of its eight Ondo tokens (e.g. a $1k NVDAon buy for 0.46 tokens). Taking the latest quote from any provider produced a 77,425 bps "gap" for NVDAon; every comparison now uses the best price per side across providers, and a price outside 0.5–2× fair value is never shown as a gap.
 - **CoinGecko derivatives are 5-minute snapshots** that arrive 1–6 minutes late (`last_traded_at`): we time them by trade time and revise past fair-value minutes when they land, rather than carrying stale prints forward.
 
 ## Run it
@@ -106,6 +109,8 @@ Public formulas re-implemented: loss-versus-rebalancing for constant-product poo
 - Pool-level LP results aggregate all LPs; an individual CLMM position depends on its range. Meteora DLMM fees are the base fee only (the variable fee is excluded), so fees there are a floor.
 - Trade history starts when collection started (11 Dec 16:00 UTC; CoinGecko's trades endpoint returns the latest 300 trades within 24 h).
 - US market holidays are not modelled in the session split.
+- Stocks whose ticker is a commodity on every perp venue (Colgate CL, Kanzhun BZ, Planet Labs PL) have no fair value, so no cost in bps.
+- Units: Jupiter's token price is only used to confirm the token-to-share ratio. xStocks, Ondo and Backpack tokens are 1:1 by design (after the onchain multiplier); other issuers' tokens get a cost only when Jupiter's price confirms their units.
 - Titan's OndoRFQ / SunriseRFQ providers need Titan to enable them per key; ours has the Titan aggregator and DART only, so the Titan-vs-Jupiter comparison is AMM routing vs AMM + RFQ. Titan Gateway quotes started 11 Dec 23:41 UTC and cover tier A only.
 
 ## Data attribution
