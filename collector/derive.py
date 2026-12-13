@@ -15,7 +15,8 @@ log = logging.getLogger("derive")
 GRAM_PER_OZ = 31.1034768
 # Venues with no outside LPs (bonding curves, order books, prop AMMs): left out of the screen and of trade polling.
 # Keep in step with NON_LP_DEXES in web/src/lib/queries.ts.
-NON_LP_DEXES = ("pump-fun", "manifest", "zerofi", "hadron", "raydium-launchlab", "meteora-dbc", "stonkfun")
+NON_LP_DEXES = ("pump-fun", "manifest", "zerofi", "hadron", "humidifi", "raydium-launchlab", "meteora-dbc", "stonkfun",
+                "letsbonk-fun")
 
 
 async def _underlyings(pool) -> list[str]:
