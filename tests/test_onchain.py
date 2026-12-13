@@ -100,3 +100,11 @@ def test_trade_burst():
     assert trade_burst(3514, 12)                                # RBLX/USDC on Meteora, 12 Dec
     assert not trade_burst(150, 12)
     assert not trade_burst(3514, None)                          # never polled: already due
+
+
+def test_non_lp_venues_match_the_web_list():
+    import pathlib, re
+    from collector.derive import NON_LP_DEXES
+    ts = (pathlib.Path(__file__).parent.parent / "web/src/lib/queries.ts").read_text()
+    web = re.search(r"NON_LP_DEXES = \[([^\]]*)\]", ts).group(1)
+    assert set(re.findall(r'"([^"]+)"', web)) == set(NON_LP_DEXES)

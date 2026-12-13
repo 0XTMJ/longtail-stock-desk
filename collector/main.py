@@ -426,12 +426,13 @@ async def task_trades(pool, cg: CoinGecko) -> tuple[int, dict]:
     """Poll trades for pools with recent activity. CoinGecko returns only the latest 300 trades (24 h max), so
     each pool's next poll comes before 300 more can print: at 60% of the time a full window spanned, otherwise
     at the time for ~200 trades at the pool's latest 24h trade count (6 h at most). A pool whose newer snapshot
-    shows 200+ more trades than at its last poll has turned busy and is polled at once. Inserts are deduplicated
-    on the trade id."""
+    shows 200+ more trades than at its last poll has turned busy and is polled at once. Venues with no LPs are
+    skipped. Inserts are deduplicated on the trade id."""
     async with pool.connection() as conn:
         act = await (await conn.execute("""
-            select distinct on (pool) pool, vol_h24, tx_h24 from pools where ts > now() - interval '26 hours'
+            select distinct on (pool) pool, vol_h24, tx_h24, dex from pools where ts > now() - interval '26 hours'
             order by pool, ts desc""")).fetchall()
+    act = [(p, v, tx) for p, v, tx, dex in act if dex not in D.NON_LP_DEXES]   # no LPs: their trades feed no result
     tx_of = {p: float(tx or 0) for p, _, tx in act}
     active = sorted([(p, v or 0) for p, v, tx in act if (v or 0) >= float(os.getenv("TRADES_MIN_VOL", "500")) or (tx or 0) >= 30],
                     key=lambda x: -x[1])

@@ -13,6 +13,9 @@ from collector import fv as F
 
 log = logging.getLogger("derive")
 GRAM_PER_OZ = 31.1034768
+# Venues with no outside LPs (bonding curves, order books, prop AMMs): left out of the screen and of trade polling.
+# Keep in step with NON_LP_DEXES in web/src/lib/queries.ts.
+NON_LP_DEXES = ("pump-fun", "manifest", "zerofi", "hadron", "raydium-launchlab", "meteora-dbc", "stonkfun")
 
 
 async def _underlyings(pool) -> list[str]:
@@ -395,7 +398,7 @@ async def _screen(pool) -> int:
             left join hedge on hedge.u = u.underlying
             left join xo on xo.mint = lp.mint
             left join vc on vc.pool = lp.pool
-            where coalesce(lp.reserve_usd, 0) >= 1000 and lp.dex not in ('pump-fun', 'manifest', 'zerofi', 'hadron', 'raydium-launchlab', 'meteora-dbc', 'stonkfun')""")
+            where coalesce(lp.reserve_usd, 0) >= 1000 and lp.dex <> all(%s)""", (list(NON_LP_DEXES),))
         rows = await cur.fetchall()
     out = []
     for (p, mint, und, sym, iss, dex, name, liq, vol, fee_lp, net_apr, verd, nsrc, band, sigma, hv, hvol, xo, nmk, s_vol, vol_tr) in rows:

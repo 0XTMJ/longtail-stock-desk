@@ -43,7 +43,7 @@ CoinGecko is the backbone: it defines the universe, supplies the pool and trade 
 | `GET /derivatives` (paged) | CEX perp tickers with `rwa_id` (Binance, Bybit, OKX, Gate, MEXC, XT, …): folded into one volume-weighted fair-value source, timed by `last_traded_at`; also the hedge-venue map | top 10 pages every 10 min, all pages 6-hourly |
 | `GET /onchain/networks/solana/tokens/{mint}/pools` | Every Solana pool of every token: DEX, liquidity, volume, swaps | A hourly, B 4-hourly, C every 3 days |
 | `GET /onchain/networks/solana/pools/multi/{addrs}?include_composition=true` | Pool fee and base/quote liquidity where available | with pools |
-| `GET /onchain/networks/solana/pools/{pool}/trades` | Every swap, polled adaptively (busy pools every few minutes so none of the latest-300 window is missed; a pool whose snapshot shows it turning busy is polled at once), deduplicated: the input to LP markouts | 3 pools a minute, busiest first |
+| `GET /onchain/networks/solana/pools/{pool}/trades` | Every swap, polled adaptively (busy pools every few minutes so none of the latest-300 window is missed; a pool whose snapshot shows it turning busy is polled at once; venues with no LPs are skipped), deduplicated: the input to LP markouts | 3 pools a minute, busiest first |
 
 Client: [`common/coingecko.py`](common/coingecko.py) (Pro key → `pro-api`; without a key the onchain calls fall back to CoinGecko's public GeckoTerminal API, so the app still runs keyless).
 
