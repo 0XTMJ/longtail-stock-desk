@@ -16,11 +16,9 @@ import {
 import { cn } from "../lib/cn";
 import {
   CHART_AXIS_LABEL_STYLE,
-  CHART_DIRECT_LABEL_STYLE,
   CHART_PALETTE as PALETTE,
   CHART_THEME,
   CHART_TICK_STYLE,
-  CHART_TYPE,
   Y_FORMATTERS,
   formatX,
   type XFormat,
@@ -84,7 +82,7 @@ export function LineChart({
 }) {
   if (data.length < 2 || series.length === 0) {
     return (
-      <div className="ui flex items-center justify-center italic text-muted-foreground" style={{ height }}>
+      <div className="flex items-center justify-center text-sm italic text-muted-foreground" style={{ height }}>
         Not enough data to chart yet
       </div>
     );
@@ -161,7 +159,7 @@ export function LineChart({
                     dataKey={s.key}
                     content={(p: { x?: number | string; y?: number | string; index?: number }) =>
                       p.index === li && p.x != null && p.y != null ? (
-                        <text x={Number(p.x) + 6} y={place(Number(p.y))} dy={4} fill={color} {...CHART_DIRECT_LABEL_STYLE}>
+                        <text x={Number(p.x) + 6} y={place(Number(p.y))} dy={4} fill={color} fontSize={12} fontFamily={CHART_THEME.sans}>
                           {s.label ?? s.key}
                         </text>
                       ) : null
@@ -189,13 +187,13 @@ function LineTooltip({ active, label, payload, yFmt, xFormat }: {
   if (rows.length === 0) return null;
   const head = typeof label === "string" && xFormat === "hour" ? new Date(label).toISOString().replace("T", " ").slice(0, 16) + " UTC" : label;
   return (
-    <div className="rounded-sm border border-rule-strong bg-card px-2.5 py-2">
-      {head == null ? null : <div className={`${CHART_TYPE.numClass} mb-1 text-faint`}>{String(head)}</div>}
+    <div className="rounded-sm border border-rule-strong bg-card px-2.5 py-2 text-xs">
+      {head == null ? null : <div className="num mb-1 text-faint">{String(head)}</div>}
       {rows.map((p, i) => (
         <div key={p.dataKey ?? i} className="flex items-center gap-1.5">
           <span className="h-0.5 w-3 shrink-0" style={{ background: p.color }} />
-          <span className={`${CHART_TYPE.labelClass} text-muted-foreground`}>{p.name}</span>
-          <span className={`${CHART_TYPE.numClass} ml-auto pl-3 text-foreground`}>{yFmt(p.value as number)}</span>
+          <span className="text-muted-foreground">{p.name}</span>
+          <span className="num ml-auto pl-3 text-foreground">{yFmt(p.value as number)}</span>
         </div>
       ))}
     </div>

@@ -18,7 +18,7 @@ function VerdictPill({ v }: { v: string }) {
 
 function Verdict({ v }: { v: string }) {
   const c = v === "rewarded" ? "var(--green)" : v === "not rewarded" ? "var(--red)" : v === "break-even" ? "var(--warn)" : "var(--ink-3)";
-  return <span className="lead inline-flex items-center gap-2 leading-none"><span className="dot" style={{ background: c }} />{v}</span>;
+  return <span className="display inline-flex items-center gap-2 text-[1.375rem] leading-none"><span className="dot" style={{ background: c }} />{v}</span>;
 }
 
 function Split({ title, data }: { title: string; data: LpStats["by_session"] }) {
@@ -26,7 +26,7 @@ function Split({ title, data }: { title: string; data: LpStats["by_session"] }) 
   if (!keys.length) return null;
   return (
     <div>
-      <h3 className="h3 mb-2 text-foreground">{title}</h3>
+      <div className="display mb-2 text-base text-foreground">{title}</div>
       <div className="table-wide"><table className="btst-table">
         <thead><tr><th>Bucket</th><th>Trades</th><th>Volume</th><th>LP fee</th><th>Edge at trade</th><th>Marked 5m</th><th>Marked 1h</th><th>1h, bps of vol</th></tr></thead>
         <tbody>
@@ -201,7 +201,7 @@ export default async function LpPage({ searchParams }: { searchParams: Promise<{
   return (
     <div className="space-y-12">
       <PageHeader title={meta.name} kicker={`LP P&L · ${meta.dex}`}>
-        Pool <span className="code text-foreground">{shortAddr(meta.pool, 6)}</span> ·{" "}
+        Pool <span className="num text-[0.85em] text-foreground">{shortAddr(meta.pool, 6)}</span> ·{" "}
         LP fee {meta.fee_lp != null ? `${(meta.fee_lp * 100).toFixed(3)}%` : "unknown"} of notional{meta.src ? ` (${meta.src})` : ""} ·
         liquidity {compactUsd(meta.reserve_usd)} · 24h volume {compactUsd(meta.vol_h24)} · {meta.tx_h24 ?? "–"} swaps/day ·{" "}
         <Link className="link" href={`/fill?mint=${meta.mint}`}>fill desk</Link>
@@ -241,7 +241,7 @@ export default async function LpPage({ searchParams }: { searchParams: Promise<{
               <Split title="By day (UTC)" data={s.by_day} />
             </div>
           </Tile>
-          <p className="caption">Window {new Date(s.first_ts).toUTCString()} → {new Date(s.last_ts).toUTCString()} · updated {ago(s.updated_at)}</p>
+          <p className="num text-xs text-faint">Window {new Date(s.first_ts).toUTCString()} → {new Date(s.last_ts).toUTCString()} · updated {ago(s.updated_at)}</p>
         </>
       ) : (
         <Empty>No trades marked yet for this pool: trades are marked once they are an hour old and the fair value is high-confidence.</Empty>

@@ -5,7 +5,7 @@ import * as React from "react";
  * classes (see theme globals.css). No JS — safe in Server Components. Used to
  * explain dense table-header metrics, as the standalone apps did.
  *
- * `align` shifts a top/bottom bubble off centre. It matters inside a clipping container
+ * `align` shifts a top/bottom bubble off centre. It matters inside a BentoTile,
  * which clips (`overflow: hidden`): a centred bubble hung off a narrow anchor
  * near the tile's edge is cut in half rather than overlapping the neighbour, so
  * the last columns of a table want `align="end"` and the first `align="start"`.

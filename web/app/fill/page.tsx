@@ -124,7 +124,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
       <div className="space-y-4">
       <PageHeader title={<>{t.token_symbol} <span className="text-muted-foreground">· {t.name}</span></>} kicker={`Fill desk · ${t.issuer_name} · tier ${t.tier}`} />
       <p className="font-sans text-sm text-muted-foreground">
-        Mint <span className="code text-foreground">{shortAddr(t.mint, 6)}</span> · onchain multiplier{" "}
+        Mint <span className="num text-foreground">{shortAddr(t.mint, 6)}</span> · onchain multiplier{" "}
         <span className="num text-foreground">{t.effective_mult != null ? t.effective_mult.toFixed(6) : "unknown"}</span>
         {t.has_scaled_ui ? " (Token-2022 scaled UI)" : ""} · decimals <span className="num text-foreground">{t.decimals ?? "?"}</span>
       </p>
@@ -134,7 +134,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
         <Tile title="Fair value, consensus" right={<Link prefetch={false} className="link text-sm" href={`/consistency?u=${encodeURIComponent(t.underlying)}`}>Sources →</Link>}>
           {fv ? (
             <>
-              <div className="display-number">{fv.fv != null ? `$${px(fv.fv)}` : "–"}</div>
+              <div className="display text-[2.75rem] leading-none">{fv.fv != null ? `$${px(fv.fv)}` : "–"}</div>
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <Pill tone={fv.confidence === "high" ? "good" : fv.confidence === "low" ? "warn" : "bad"}>{fv.confidence} confidence</Pill>
                 <span><span className="num text-foreground">{fv.n_sources}</span> sources</span>
@@ -164,11 +164,11 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
           <Sources>Largest ladder size ($1k / $25k / $100k / $250k) whose best all-in cost is within the threshold of fair value.</Sources>
         </Tile>
         <Tile title="RFQ against the AMM">
-          <p className="lead">
+          <p className="display text-[1.25rem] leading-snug">
             {!metisAny && rfqAny ? (
-              <>No AMM route at any size: only JupiterZ RFQ fills this token.</>
+              <>No AMM route at any size: <span className="font-medium">only JupiterZ RFQ fills this token</span>.</>
             ) : cross ? (
-              <>JupiterZ RFQ beats the AMM route from <span className="num">{compactUsd(cross)}</span> ({side}).</>
+              <>JupiterZ RFQ beats the AMM route from <span className="font-medium">{compactUsd(cross)}</span> ({side}).</>
             ) : metisAny && rfqAny ? (
               <>The AMM route is cheaper than JupiterZ RFQ at every quoted size ({side}).</>
             ) : !metisAny && !rfqAny ? (
@@ -265,7 +265,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
                       const h = hist.find((x) => x.route === r && x.session === s);
                       return (
                         <td key={s} title={h ? `${h.n} quotes, ${h.n_ok} with a route` : ""}>
-                          {h && h.p50 != null ? (<><Cost v={h.p50} /> <span className="text-faint">({h.p10?.toFixed(0)}–{h.p90?.toFixed(0)})</span></>) : h ? <span className="text-faint">{h.n_ok}/{h.n}</span> : "·"}
+                          {h && h.p50 != null ? (<><Cost v={h.p50} /> <span className="text-[11px] text-faint">({h.p10?.toFixed(0)}–{h.p90?.toFixed(0)})</span></>) : h ? <span className="text-faint">{h.n_ok}/{h.n}</span> : "·"}
                         </td>
                       );
                     })}

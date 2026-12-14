@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CoinGeckoAttribution, Sources } from "@/components/attribution";
-import { Cost, Lead, PageHeader, Pill, Section, Stat, StatRow, Tile, Unit, Venue } from "@/components/ui";
+import { Cost, Lead, PageHeader, Pill, Section, Stat, StatRow, Tile, Venue } from "@/components/ui";
 import { ago, compactUsd, dexLabel } from "@/lib/fmt";
 import { VENUES } from "@/lib/venues";
 import { dataCounts, fillMap, freshness, fvCoverage, lpList, lpScoreboard, routerShare, screen, titanH2H, universeCounts } from "@/lib/queries";
@@ -82,7 +82,6 @@ export default async function Overview() {
     <div className="space-y-16">
       <div className="space-y-8">
         <PageHeader
-          hero
           kicker="Tokenized stocks on Solana · from NVDA to the long tail"
           title={<>RFQ beats the AMM on {rfqBeats.length} tokenized stocks at $25k, and is the only way to fill {rfqOnly.length} more.</>}
         >
@@ -108,7 +107,7 @@ export default async function Overview() {
         }
       >
         <div className="grid gap-10 lg:grid-cols-[1.3fr_1fr]">
-          <Tile title={<>By issuer: median best <span className="whitespace-nowrap">all-in</span> cost against fair value at $25k</>}>
+          <Tile title="By issuer: median best all-in cost against fair value at $25k">
             <div className="table-wide">
               <table className="btst-table">
                 <thead><tr><th>Issuer</th><th>Tokens quoted</th><th>With a route</th><th>RFQ-only</th><th>Thin only</th><th>Buy, bps</th><th>Sell, bps</th></tr></thead>
@@ -116,7 +115,7 @@ export default async function Overview() {
                   {issuers.map((x) => (
                     <tr key={x.iss}>
                       <td className="!static max-w-[11rem] !whitespace-normal">{x.iss}</td>
-                      <td>{x.n}{x.tail ? <span className="text-faint"> ({x.tail} <Unit>tail</Unit>)</span> : null}</td>
+                      <td>{x.n}{x.tail ? <span className="text-faint"> ({x.tail} tail)</span> : null}</td>
                       <td>{Math.round((x.routed / x.n) * 100)}%</td><td>{x.rfqOnly}</td><td>{x.thin}</td><td><Cost v={x.buy} /></td><td><Cost v={x.sell} /></td>
                     </tr>
                   ))}
@@ -149,10 +148,10 @@ export default async function Overview() {
                   {h2h.map((r) => (
                     <tr key={`${r.side}${r.size_usd}`}>
                       <td>{r.side} <span className="num">{compactUsd(r.size_usd)}</span></td>
-                      <td>{r.n}<span className="text-faint"> · {r.tokens} <Unit>tokens</Unit></span></td>
+                      <td>{r.n}<span className="text-faint"> · {r.tokens} tokens</span></td>
                       <td>{pct(r.titan_routed)} / {pct(r.ultra_routed)} / {pct(r.metis_routed)}</td>
-                      <td><Cost v={r.diff_ultra} /><span className="text-faint"> <Unit>n=</Unit>{r.n_u}</span></td><td>{pct(r.beats_ultra)}</td>
-                      <td><Cost v={r.diff_metis} /><span className="text-faint"> <Unit>n=</Unit>{r.n_m}</span></td><td>{pct(r.beats_metis)}</td>
+                      <td><Cost v={r.diff_ultra} /><span className="text-faint"> n={r.n_u}</span></td><td>{pct(r.beats_ultra)}</td>
+                      <td><Cost v={r.diff_metis} /><span className="text-faint"> n={r.n_m}</span></td><td>{pct(r.beats_metis)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -167,7 +166,7 @@ export default async function Overview() {
           </Tile>
         ) : null}
 
-        <Tile title={<>Fill map: best <span className="whitespace-nowrap">all-in</span> cost against fair value at $25k, bps</>}>
+        <Tile title="Fill map: best all-in cost against fair value at $25k, bps">
           <div className="table-frame">
             <table className="btst-table">
               <thead>
@@ -351,7 +350,7 @@ function RouterBars({ rows }: { rows: { size_usd: number; side: string; n: numbe
   ];
   return (
     <div>
-      <div className="chart-label mb-3 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+      <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {(["jupiterz", "metis", "router"] as const).map((k) => (
           <span key={k} className="inline-flex items-center gap-1.5"><span className="swatch" style={{ background: VENUES[k].color }} />{VENUES[k].label}</span>
         ))}
@@ -362,16 +361,16 @@ function RouterBars({ rows }: { rows: { size_usd: number; side: string; n: numbe
             <span>{r.side} <span className="num">{compactUsd(r.size_usd)}</span></span>
             <div className="flex h-[18px] overflow-hidden" role="img" aria-label={segs(r).map((s) => `${s.name} ${Math.round(s.v * 100)}%`).join(", ")}>
               {segs(r).map((s) => (
-                <div key={s.k} className="chart-num flex items-center overflow-hidden whitespace-nowrap px-1.5 text-white" style={{ width: `${s.v * 100}%`, background: VENUES[s.k].color }}>
+                <div key={s.k} className="num flex items-center overflow-hidden whitespace-nowrap px-1.5 text-[11px] text-white" style={{ width: `${s.v * 100}%`, background: VENUES[s.k].color }}>
                   {s.v >= 0.12 ? `${Math.round(s.v * 100)}%` : ""}
                 </div>
               ))}
             </div>
-            <span className="chart-num text-right text-faint">{r.n.toLocaleString()}</span>
+            <span className="num text-right text-xs text-faint">{r.n.toLocaleString()}</span>
           </div>
         ))}
       </div>
-      <div className="chart-label mt-1 text-right text-faint">quotes</div>
+      <div className="mt-1 text-right text-xs text-faint">quotes</div>
     </div>
   );
 }

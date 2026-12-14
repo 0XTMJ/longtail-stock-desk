@@ -8,8 +8,8 @@ export function Tile({ title, right, children, className, id }: { title?: React.
     <section id={id} className={`tile min-w-0 ${className ?? ""}`}>
       {title || right ? (
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          {title ? <h2 className="h2 text-foreground">{title}</h2> : <span />}
-          {right ? <div className="ui">{right}</div> : null}
+          {title ? <h2 className="display text-[1.3125rem] leading-snug text-foreground">{title}</h2> : <span />}
+          {right ? <div className="text-sm">{right}</div> : null}
         </div>
       ) : null}
       {children}
@@ -25,7 +25,7 @@ export function Section({ n, kicker, lead, children, right, id }: {
     <section id={id} className="border-t border-foreground/80 pt-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div className="kicker"><span className="num text-foreground">{n}</span> · {kicker}</div>
-        {right ? <div className="ui">{right}</div> : null}
+        {right ? <div className="text-sm">{right}</div> : null}
       </div>
       <div className="mt-3">{lead}</div>
       {children ? <div className="mt-8 space-y-10">{children}</div> : null}
@@ -37,11 +37,11 @@ export function Section({ n, kicker, lead, children, right, id }: {
 export function Lead({ value, children, unit }: { value: React.ReactNode; unit?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="grid items-end gap-x-6 gap-y-2 md:grid-cols-[auto_1fr]">
-      <div className="whitespace-nowrap text-foreground">
-        <span className="display-number">{value}</span>
-        {unit ? <span className="num-stat ml-2 text-faint">{unit}</span> : null}
+      <div className="display whitespace-nowrap text-[3.25rem] leading-none text-foreground md:text-[4.25rem]">
+        {value}
+        {unit ? <span className="ml-1 text-[1.75rem] text-muted-foreground md:text-[2rem]">{unit}</span> : null}
       </div>
-      <p className="lead max-w-[46ch] pb-1 text-foreground">{children}</p>
+      <p className="display max-w-[46ch] pb-1 text-[1.25rem] leading-snug text-foreground md:text-[1.375rem]">{children}</p>
     </div>
   );
 }
@@ -54,9 +54,9 @@ export function StatRow({ children, className }: { children: React.ReactNode; cl
 export function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: React.ReactNode }) {
   return (
     <div className="min-w-0 pr-6 md:border-l md:border-rule md:px-6 md:first:border-l-0 md:first:pl-0">
-      <div className="caption text-muted-foreground">{label}</div>
-      <div className="num-stat mt-0.5 text-foreground">{value}</div>
-      {sub ? <div className="caption mt-0.5">{sub}</div> : null}
+      <div className="tile-label">{label}</div>
+      <div className="num mt-0.5 text-xl text-foreground">{value}</div>
+      {sub ? <div className="mt-0.5 text-xs leading-snug text-faint">{sub}</div> : null}
     </div>
   );
 }
@@ -69,15 +69,10 @@ const TONE: Record<string, string> = {
   accent: "hsl(var(--primary))",
 };
 
-/** The word that goes with a Mono figure ("51 tokens", "(47 tail)", "n=4591"): Plex Sans 12, ink-3. */
-export function Unit({ children }: { children: React.ReactNode }) {
-  return <span className="unit">{children}</span>;
-}
-
 /** Status as a small dot and text, never a coloured chip. */
 export function Pill({ tone = "neutral", children, title }: { tone?: "good" | "bad" | "warn" | "neutral" | "accent"; children: React.ReactNode; title?: string }) {
   return (
-    <span title={title} className="caption inline-flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
+    <span title={title} className="inline-flex items-center gap-1.5 whitespace-nowrap font-sans text-xs text-muted-foreground">
       <span className="dot" style={{ background: TONE[tone] }} aria-hidden />
       {children}
     </span>
@@ -103,25 +98,24 @@ export function Cost({ v, d = 1 }: { v: number | null | undefined; d?: number })
   return <span className={`num ${tone}`}>{v < 0 ? "−" : ""}{Math.abs(v).toFixed(d)}</span>;
 }
 
-/** Page title. `hero` (home page only) sets it at display-hero size. */
-export function PageHeader({ title, kicker, children, hero }: { title: React.ReactNode; kicker?: React.ReactNode; children?: React.ReactNode; hero?: boolean }) {
+export function PageHeader({ title, kicker, children }: { title: React.ReactNode; kicker?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <header className="min-w-0">
       {kicker ? <div className="kicker mb-3">{kicker}</div> : null}
-      <h1 className={`${hero ? "display-hero max-w-[20ch]" : "h1 max-w-[22ch]"} text-foreground`}>{title}</h1>
-      {children ? <div className="standfirst mt-4 max-w-[60ch] text-muted-foreground">{children}</div> : null}
+      <h1 className="display max-w-[22ch] text-[2.25rem] leading-[1.05] text-foreground md:text-[3.25rem]">{title}</h1>
+      {children ? <div className="display mt-4 max-w-[60ch] text-[1.125rem] leading-normal text-muted-foreground md:text-[1.25rem]">{children}</div> : null}
     </header>
   );
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="ui border-y border-rule py-5 italic text-muted-foreground">{children}</p>;
+  return <p className="border-y border-rule py-5 text-sm italic text-muted-foreground">{children}</p>;
 }
 
 /** Plain segmented control (links). */
 export function Seg({ items, label }: { items: { href: string; label: React.ReactNode; active: boolean; title?: string }[]; label?: string }) {
   return (
-    <div role="group" aria-label={label} className="caption inline-flex flex-wrap overflow-hidden rounded-sm border border-rule-strong">
+    <div role="group" aria-label={label} className="inline-flex flex-wrap overflow-hidden rounded-sm border border-rule-strong text-xs">
       {items.map((it, i) => (
         <Link
           key={i}
