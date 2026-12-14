@@ -163,9 +163,7 @@
   .h2 { font-size: 24px; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance; }
   .h3 { font-size: 20px; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance; }
   .lead { font-size: 22px; line-height: 1.35; letter-spacing: -0.01em; text-wrap: balance; }
-  .standfirst { font-size: 20px; line-height: 1.45; letter-spacing: 0; color: var(--ink-2); max-width: 60ch; text-wrap: pretty; }
-  /* Italic only for a one-line phrase under the h1. */
-  .standfirst-italic { font-style: italic; }
+  .standfirst { font-size: 20px; line-height: 1.4; letter-spacing: 0; font-style: italic; }
   @media (min-width: 768px) {
     .display-hero { font-size: 68px; }
     .display-number { font-size: 64px; }

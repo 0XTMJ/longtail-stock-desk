@@ -39,7 +39,7 @@ export function Lead({ value, children, unit }: { value: React.ReactNode; unit?:
     <div className="grid items-end gap-x-6 gap-y-2 md:grid-cols-[auto_1fr]">
       <div className="whitespace-nowrap text-foreground">
         <span className="display-number">{value}</span>
-        {unit ? <span className="display-number ml-3 text-ink-3">{unit}</span> : null}
+        {unit ? <span className="num-stat ml-2 text-faint">{unit}</span> : null}
       </div>
       <p className="lead max-w-[46ch] pb-1 text-foreground">{children}</p>
     </div>
@@ -108,8 +108,8 @@ export function PageHeader({ title, kicker, children, hero }: { title: React.Rea
   return (
     <header className="min-w-0">
       {kicker ? <div className="kicker mb-3">{kicker}</div> : null}
-      <h1 className={`${hero ? "display-hero max-w-[23ch]" : "h1 max-w-[22ch]"} text-foreground`}>{title}</h1>
-      {children ? <div className="standfirst mt-4">{children}</div> : null}
+      <h1 className={`${hero ? "display-hero max-w-[20ch]" : "h1 max-w-[22ch]"} text-foreground`}>{title}</h1>
+      {children ? <div className="standfirst mt-4 max-w-[60ch] text-muted-foreground">{children}</div> : null}
     </header>
   );
 }
