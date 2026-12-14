@@ -81,7 +81,7 @@ export function formatX(value: string | number, fmt: XFormat): string {
 
 /**
  * The one chart theme (plans/design-direction.md): page fonts, `rule` gridlines at 1px, no chart border,
- * direct labels instead of legends, numbers in Plex Mono. Venue colours come from src/lib/venues.ts.
+ * direct labels instead of legends, every label in Newsreader (numbers lining and tabular, globals.css). Venue colours come from src/lib/venues.ts.
  */
 export const CHART_THEME = {
   ink: "#16181D",
@@ -92,8 +92,10 @@ export const CHART_THEME = {
   accent: "#1D3FBB",
   positive: "#0F7B4D",
   negative: "#B42318",
-  sans: "var(--font-sans), system-ui, sans-serif",
-  mono: "var(--font-mono), ui-monospace, monospace",
+  sans: "var(--font-display), Georgia, serif",
+  mono: "var(--font-display), Georgia, serif",
+  /** Lining tabular figures for ticks, labels and tooltips. */
+  numeric: "lining-nums tabular-nums",
 } as const;
 
 /** Kept for the vendored wrappers: axis lines are drawn in rule-strong, gridlines in rule. */
@@ -104,6 +106,7 @@ export const CHART_TICK_STYLE = {
   fill: CHART_THEME.ink3,
   fontSize: 11,
   fontFamily: CHART_THEME.mono,
+  fontVariantNumeric: CHART_THEME.numeric,
 } as const;
 
 export const CHART_AXIS_LABEL_STYLE = {
@@ -117,6 +120,8 @@ export const CHART_TOOLTIP_STYLE = {
   border: `1px solid ${CHART_THEME.ruleStrong}`,
   borderRadius: 2,
   fontSize: 12,
+  fontFamily: CHART_THEME.sans,
+  fontVariantNumeric: CHART_THEME.numeric,
   color: CHART_THEME.ink,
 } as const;
 

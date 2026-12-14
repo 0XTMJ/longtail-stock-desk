@@ -50,8 +50,8 @@ const preset: Partial<Config> = {
       },
       fontFamily: {
         display: ["var(--font-display)", "Georgia", "serif"],
-        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
-        mono: ["var(--font-mono)", "ui-monospace", "monospace"],
+        sans: ["var(--font-display)", "Georgia", "serif"],
+        mono: ["var(--font-display)", "Georgia", "serif"],
       },
       boxShadow: {
         tile: "none",

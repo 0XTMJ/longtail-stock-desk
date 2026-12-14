@@ -48,7 +48,7 @@ export interface ReferenceLineSpec {
 export type LinePoint = { x: string | number; y: number };
 
 /**
- * The one line chart, themed by CHART_THEME: Plex Mono ticks, `rule` gridlines, no axis box, and a direct label at
+ * The one line chart, themed by CHART_THEME: Newsreader tabular ticks, `rule` gridlines, no axis box, and a direct label at
  * the end of every line in place of a legend.
  */
 export function LineChart({

@@ -1,7 +1,7 @@
 /**
  * Long-Tail Stock Desk: light paper theme (plans/design-direction.md).
- * Institutional research, not a SaaS dashboard: hairline rules instead of boxes, three type families with one job each,
- * ink-blue accent, green/red only for better/worse than fair value.
+ * Institutional research, not a SaaS dashboard: hairline rules instead of boxes, one type family (Newsreader) for all
+ * text (plans/type-spec.md), ink-blue accent, green/red only for better/worse than fair value.
  */
 @tailwind base;
 @tailwind components;
@@ -72,6 +72,26 @@
     font-size: 0.9375rem;
     line-height: 1.6;
     font-feature-settings: "kern" 1;
+    font-optical-sizing: auto;
+    font-variant-numeric: lining-nums;
+  }
+  /* Tailwind's tabular-nums utility keeps lining figures too. */
+  *,
+  ::before,
+  ::after {
+    --tw-numeric-figure: lining-nums;
+  }
+  /* Figures that stand in columns or are compared are lining and tabular, so they line up without a monospace:
+     tables, the former mono figures, stat rows, chart ticks and labels, and tooltips. */
+  td,
+  th,
+  svg text,
+  .font-mono,
+  [data-stat],
+  [data-figure],
+  .recharts-tooltip-wrapper,
+  .recharts-legend-wrapper {
+    font-variant-numeric: lining-nums tabular-nums;
   }
   h1,
   h2,
@@ -98,7 +118,7 @@
     border-top: 1px solid var(--rule-strong);
     padding-top: 1rem;
   }
-  /* Small label: Plex Sans, used above sub-tables and quiet stats. */
+  /* Small label, used above sub-tables and quiet stats. */
   .tile-label {
     @apply text-xs font-medium text-muted-foreground;
     letter-spacing: 0.01em;
@@ -108,8 +128,8 @@
     letter-spacing: 0.06em;
   }
   .num {
-    font-family: var(--font-mono), ui-monospace, monospace;
-    font-variant-numeric: tabular-nums;
+    font-family: var(--font-display), Georgia, serif;
+    font-variant-numeric: lining-nums tabular-nums;
     font-feature-settings: "tnum" 1, "zero" 0;
     letter-spacing: -0.01em;
   }
@@ -143,7 +163,7 @@
 }
 
 @layer components {
-/* ── Tables: horizontal hairlines only, mono right-aligned figures, sticky header, pinned first column ── */
+/* ── Tables: horizontal hairlines only, tabular right-aligned figures, sticky header, pinned first column ── */
 .btst-table {
   font-size: 0.875rem;
   border-collapse: separate;
@@ -167,21 +187,21 @@
   padding-right: 0;
 }
 .btst-table :where(td) {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--font-display), Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
   font-size: 0.8125rem;
   letter-spacing: -0.01em;
 }
-/* Text cells (names, issuers, reasons) are set in Plex Sans. */
+/* Text cells (names, issuers, reasons). */
 .btst-table :where(td:first-child),
 .btst-table :where(td.text-left),
 .btst-table :where(td.txt) {
-  font-family: var(--font-sans), system-ui, sans-serif;
+  font-family: var(--font-display), Georgia, serif;
   font-size: 0.875rem;
   letter-spacing: 0;
 }
 .btst-table :where(th) {
-  font-family: var(--font-sans), system-ui, sans-serif;
+  font-family: var(--font-display), Georgia, serif;
   color: var(--ink-2);
   font-size: 0.75rem;
   font-weight: 500;
