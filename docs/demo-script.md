@@ -25,7 +25,7 @@ Optional (if time): the **Titan against Jupiter** table in 01: "paired quotes: T
 3. Pick a long-tail name (e.g. **CRDO**): "two or three sources, a wider band: we refuse to quote a cost in bps against a low-confidence fair value."
 4. Cross-issuer gaps on NVDA: "four issuers, all within [3] bps of fair value; a token with no real pool says 'no clean quote' rather than a fake gap."
 5. Coverage table: "[98]% of tier-C names have no high-confidence fair value."
-6. Weekend scoreboard: "which source's Sunday-night price called Monday's open: [winner], [error] bps; Friday's close missed by [naive] bps." (Fills in at 14:46 UTC on Mon 14 Dec.)
+6. Weekend scoreboard: "which source's Sunday-night price called Monday's open: [every source beat Friday's close; the broad ones, e.g. CEX perps on 46 names], [88] bps; Friday's close missed the same names by [168] bps." (No clear single winner on 14 Dec: the top row, Hyperliquid io at [70] bps, covers only [14] names; say "one weekend" out loud.)
 7. One line on units: "CoinGecko trade prices for these Token-2022 tokens are per raw unit; NVDAx reads +29 bps rich until you apply the onchain multiplier."
 
 ## 1:40–2:30 · Does LP pay (`/lp`, `/screen`)
