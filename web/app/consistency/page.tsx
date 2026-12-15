@@ -6,7 +6,7 @@ import { Cost, Empty, PageHeader, Pill, Tile } from "@/components/ui";
 import { unitRatio } from "@/server/pricing";
 import { ago, px } from "@/lib/fmt";
 import {
-  dispersionBySession, fvCoverage, fvSeries, issuerGaps, latestFv, sourceBias, token, underlyingsWithFv, weekendScoreboard,
+  dispersionBySession, fvCoverage, fvSeries, issuerGaps, latestFv, soft, sourceBias, token, underlyingsWithFv, weekendScoreboard,
 } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -27,17 +27,21 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
   let u = sp.u?.toUpperCase() ?? null;
   if (!u && sp.mint) u = (await token(sp.mint))?.underlying ?? null;
   u = u ?? "NVDA";
-  const [fv, series, gaps, list, disp, cov, bias] = await Promise.all([
-    latestFv(u), fvSeries(u, 72), issuerGaps(u), underlyingsWithFv(), dispersionBySession(), fvCoverage(), sourceBias(),
+  // The underlying's own data is required; the universe-wide aggregates render as "updating" if slow or failing.
+  const [fv, series, gaps, list, dispS, covS, biasS] = await Promise.all([
+    latestFv(u), fvSeries(u, 72), issuerGaps(u), underlyingsWithFv(), soft(dispersionBySession()), soft(fvCoverage()), soft(sourceBias()),
   ]);
+  const disp = dispS ?? [], cov = covS ?? [], bias = biasS ?? [];
   const now = Date.now();
   const openDone = now > new Date(WEEKEND.openTo).getTime() + 60_000;
-  const [sbPre, sbSun] = openDone
+  const [sbPreS, sbSunS] = openDone
     ? await Promise.all([
-        weekendScoreboard(WEEKEND.preOpen, WEEKEND.openFrom, WEEKEND.openTo, WEEKEND.fridayClose),
-        weekendScoreboard(WEEKEND.sundayEvening, WEEKEND.openFrom, WEEKEND.openTo, WEEKEND.fridayClose),
+        soft(weekendScoreboard(WEEKEND.preOpen, WEEKEND.openFrom, WEEKEND.openTo, WEEKEND.fridayClose)),
+        soft(weekendScoreboard(WEEKEND.sundayEvening, WEEKEND.openFrom, WEEKEND.openTo, WEEKEND.fridayClose)),
       ])
     : [[], []];
+  const sbPre = sbPreS ?? [], sbSun = sbSunS ?? [];
+  const updating = <Empty>Updating. Reload in a minute.</Empty>;
   const sources = [...(fv?.sources ?? [])].sort((a, b) => Number(b.kept) - Number(a.kept) || (a.dev_bps ?? 0) - (b.dev_bps ?? 0));
   const chartData = series
     .filter((_, i) => i % Math.max(1, Math.floor(series.length / 400)) === 0)
@@ -190,7 +194,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
               </div>
             ))}
           </div>
-        ) : (
+        ) : openDone && sbPreS == null ? updating : (
           <p className="prose-body text-sm text-muted-foreground">
             <span className="text-foreground">Collecting.</span> Every source&apos;s price is stored each minute through the weekend; at 14:46 UTC on Monday 14 Dec this table ranks which
             source (each perp DEX, each CEX perp, each issuer&apos;s token on Solana) best predicted the Monday open (consensus FV averaged over
@@ -202,17 +206,17 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
 
       <div className="grid gap-8 lg:grid-cols-2">
         <Tile toc="Coverage" title="Is the price defined at all? Universe coverage now">
-          <div className="table-wide"><table className="btst-table">
+          {covS == null ? updating : <div className="table-wide"><table className="btst-table">
             <thead><tr><th>Tier</th><th>Underlyings</th><th>Any reference</th><th>High-confidence FV</th></tr></thead>
             <tbody>
               {cov.map((c) => (
                 <tr key={c.tier}><td>{c.tier}</td><td>{c.names}</td><td>{c.with_fv} ({Math.round((c.with_fv / c.names) * 100)}%)</td><td>{c.high} ({Math.round((c.high / c.names) * 100)}%)</td></tr>
               ))}
             </tbody>
-          </table></div>
+          </table></div>}
           <Sources>A = top 12 underlyings by tokenized volume, B = next 40, C = the rest.</Sources>
           <div className="display mt-6 text-[1.2rem] leading-snug text-foreground">Dispersion by tier and session (all minutes collected)</div>
-          <div className="table-wide mt-1"><table className="btst-table">
+          {dispS == null ? updating : <div className="table-wide mt-1"><table className="btst-table">
             <thead><tr><th>Tier</th>{SESS.map((s) => <th key={s}>{s}</th>)}</tr></thead>
             <tbody>
               {["A", "B", "C"].map((t) => (
@@ -225,11 +229,11 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
                 </tr>
               ))}
             </tbody>
-          </table></div>
+          </table></div>}
           <Sources>Cell = median FV band · median number of sources.</Sources>
         </Tile>
         <Tile toc="Source bias" title="Who sits where: each source's median deviation from fair value, bps">
-          <div className="table-frame">
+          {biasS == null ? updating : <div className="table-frame">
             <table className="btst-table">
               <thead><tr><th>Source</th>{SESS.map((s) => <th key={s}>{s}</th>)}</tr></thead>
               <tbody>
@@ -244,7 +248,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>}
           <Sources>Hover a cell for |dev| and rejection rate.</Sources>
         </Tile>
       </div>

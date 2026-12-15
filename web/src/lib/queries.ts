@@ -1,8 +1,25 @@
 import "server-only";
-import { q, q1 } from "./db";
+import { q, q1, qSlow } from "./db";
 
-/** Stale-while-revalidate cache for heavy multi-day aggregates: after the first load a page view never waits on them. */
-const cache = new Map<string, { at: number; val: Promise<unknown> }>();
+/** Stale-while-revalidate cache for heavy multi-day aggregates: after the first load a page view never waits on them.
+ *  Kept on globalThis, like the pool, so every bundle in the process shares it. */
+const gc = globalThis as unknown as { __swr?: Map<string, { at: number; val: Promise<unknown> }> };
+const cache = gc.__swr ?? (gc.__swr = new Map());
+
+/** A secondary block's data: if it fails or takes longer than `ms`, render without it (null) instead of failing the
+ *  whole page. A cached query keeps running in the background and fills the cache for the next view. */
+export async function soft<T>(p: Promise<T>, ms = 6000): Promise<T | null> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((res) => { t = setTimeout(() => res(null), ms); });
+  try {
+    return await Promise.race([p, late]);
+  } catch (e) {
+    console.error("soft query failed:", e instanceof Error ? e.message : e);
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
 function swr<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < ttlMs) return hit.val as Promise<T>;
@@ -251,7 +268,7 @@ export async function underlyingsWithFv() {
 
 /** Dispersion: how well-defined is the price, by session and tier. */
 export async function dispersionBySession() {
-  return swr("dispersionBySession", 600_000, () => q<{ tier: string; session: string; names: number; n_med: number; band_med: number | null; high_share: number }>(
+  return swr("dispersionBySession", 600_000, () => qSlow<{ tier: string; session: string; names: number; n_med: number; band_med: number | null; high_share: number }>(
     `select u.tier, f.session, count(distinct f.underlying)::int names,
             percentile_cont(0.5) within group (order by f.n_sources) n_med,
             percentile_cont(0.5) within group (order by f.band_bps) band_med,
@@ -309,7 +326,7 @@ export async function sourceDevSeries(underlying: string, hours = 24) {
 
 /** Per-source deviation from FV across the universe, by session: who leads, who lags. */
 export async function sourceBias() {
-  return swr("sourceBias", 600_000, () => q<{ source: string; session: string; n: number; med_abs: number | null; med: number | null; rejected: number }>(
+  return swr("sourceBias", 600_000, () => qSlow<{ source: string; session: string; n: number; med_abs: number | null; med: number | null; rejected: number }>(
     `select s->>'source' source, f.session, count(*)::int n,
             percentile_cont(0.5) within group (order by abs((s->>'dev_bps')::float)) med_abs,
             percentile_cont(0.5) within group (order by (s->>'dev_bps')::float) med,
@@ -322,7 +339,8 @@ export async function sourceBias() {
 
 /** Weekend scoreboard: which source's last pre-open price best predicted the Monday open. */
 export async function weekendScoreboard(preOpen: string, openFrom: string, openTo: string, fridayClose: string) {
-  return q<{ source: string; names: number; med_err_bps: number | null; naive_err_bps: number | null; beat_naive: number; dir_hit: number | null }>(
+  // A past weekend never changes: cache it for a day.
+  return swr(`weekend:${preOpen}`, 86_400_000, () => qSlow<{ source: string; names: number; med_err_bps: number | null; naive_err_bps: number | null; beat_naive: number; dir_hit: number | null }>(
     `with op as (select underlying, avg(fv) open_px from fv where ts >= $2 and ts < $3 and confidence = 'high' group by 1),
           fri as (select distinct on (underlying) underlying, fv fri_px from fv where ts <= $4 and ts > $4::timestamptz - interval '3 hours'
                   and confidence = 'high' order by underlying, ts desc),
@@ -344,7 +362,7 @@ export async function weekendScoreboard(preOpen: string, openFrom: string, openT
      where a.px / op.open_px between 0.7 and 1.3
      group by 1 having count(*) >= 3 order by med_err_bps`,
     [preOpen, openFrom, openTo, fridayClose],
-  );
+  ));
 }
 
 // ------------------------------------------------------------------------------------------ LP
