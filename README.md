@@ -1,7 +1,7 @@
 # Long-Tail Stock Desk
 
 **Where do you get filled on tokenized stocks on Solana, is the price even well defined, and does providing liquidity pay?**
-Across every tokenized stock and ETF in CoinGecko's RWA universe that has a Solana token (787 underlyings, 1,104 mints, 13 issuers), from NVDA down to the long tail.
+Across every tokenized stock and ETF in CoinGecko's RWA universe that has a Solana token (800 underlyings, 1,117 mints, 13 issuers), from NVDA down to the long tail.
 
 Built for the CoinGecko API × Superteam **Long Tail** hackathon, Trading & Financial Markets track (1–15 Dec 2026).
 
@@ -12,7 +12,7 @@ Built for the CoinGecko API × Superteam **Long Tail** hackathon, Trading & Fina
 | --- | --- | --- |
 | ![Overview](docs/screenshots/overview.png) | ![Fill desk](docs/screenshots/fill-nvdax.png) | ![Consistency](docs/screenshots/consistency-nvda.png) |
 
-Headline at capture (13 Dec 2026, 10:39 UTC, a Sunday): **RFQ beats the AMM on 15 tokenized stocks at $25k and is the only way to fill 38 more.** 418 of the 1,104 quoted tokens have an executable route for a $25k order; 254,022 quotes priced against fair value and 572,186 pool trades collected since 10 Dec. These move with every refresh, and RFQ covers far more tokens on weekdays.
+Headline at capture (15 Dec 2026, 13:22 UTC, a Tuesday): **RFQ beats the AMM on 38 tokenized stocks at $25k and is the only way to fill 64 more.** 734 of the 1,117 quoted tokens have an executable route for a $25k order; 564,382 quotes priced against fair value and 1,370,099 pool trades collected since 10 Dec. These move with every refresh, and RFQ covers far more tokens on weekdays.
 
 On a phone (390 px):
 

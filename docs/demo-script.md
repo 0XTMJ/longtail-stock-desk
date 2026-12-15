@@ -7,7 +7,7 @@ Numbers in [brackets] are read off the live site on the day. The value inside ea
 
 ## 0:00–0:15 · The question
 Overview page.
-> "CoinGecko tracks over a thousand tokenized assets; 787 of them have a Solana token, and most barely trade.
+> "CoinGecko tracks over a thousand tokenized assets; 800 of them have a Solana token, and most barely trade.
 > If you want to buy one, where do you actually get filled, is the price even well defined, and does anyone get paid to provide liquidity?"
 
 Read the headline (the lead finding: "RFQ beats the AMM on [15] tokenized stocks at $25k, and is the only way to fill [38] more"), then scroll the four numbered sections, 01 to 04, one per question. Stop on the fill map in 01: "every row is a token, every cell an all-in cost against a fair value we build ourselves."
