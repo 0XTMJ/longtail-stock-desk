@@ -13,10 +13,13 @@ export const dynamic = "force-dynamic";
 
 type SP = Promise<{ mint?: string; side?: string; size?: string }>;
 
-function walk(levels: [number, number][] | null, sizeUsd: number) {
+/** Walk one side of a book for a USD notional. Levels priced outside 0.5–2x `ref` are ignored: permissionless
+ * books carry far-off resting orders (NVDAx asks at $300k a token) that would otherwise "complete" any size. */
+function walk(levels: [number, number][] | null, sizeUsd: number, ref: number | null) {
   if (!levels?.length) return null;
   let usd = 0, qty = 0;
   for (const [p, q] of levels) {
+    if (!(p > 0) || (ref && (p < ref * 0.5 || p > ref * 2))) continue;
     if (usd >= sizeUsd) break;
     const take = Math.min(p * q, sizeUsd - usd);
     usd += take;
@@ -84,11 +87,11 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
   const atSize = quotes.filter((r) => r.side === side && r.size_usd === size);
   const rows: (QuoteCost & { label: string })[] = atSize.map((r) => ({ ...r, label: venueLabel(r.venue, r.provider) }));
   const levels = side === "buy" ? book?.asks ?? null : book?.bids ?? null;
-  const mw = walk(levels, size);
   // Manifest books are quoted per UI token; only compare with FV when the touch (best bid/ask mid) is within 0.5–2x FV,
   // so a mis-unit book is never priced while a thin book still shows its real walk cost.
   const touch = book?.bid && book?.ask ? (book.bid + book.ask) / 2 : book?.bid ?? book?.ask ?? null;
   const mUnitOk = !!(touch && fv?.fv && touch / fv.fv >= 0.5 && touch / fv.fv <= 2);
+  const mw = walk(levels, size, mUnitOk && fv?.fv ? fv.fv : touch);
   const mCost = mw?.px && high && fv?.fv && mUnitOk ? (side === "buy" ? (mw.px / fv.fv - 1) * 1e4 : (1 - mw.px / fv.fv) * 1e4) : null;
   rows.sort((a, b) => (a.cost_bps ?? (a.ok ? 1e6 : 1e7)) - (b.cost_bps ?? (b.ok ? 1e6 : 1e7)));
 
@@ -211,7 +214,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
                   <td>{mw?.px ? `$${px(mw.px)}` : "–"}</td>
                   <td><Cost v={mw?.complete ? mCost : null} /></td>
                   <td><Cost v={mw?.complete ? mCost : null} /></td>
-                  <td className="text-left">{mw?.complete ? <Pill tone="good">book walk</Pill> : <Pill tone="warn">only {compactUsd(mw?.filled ?? 0)} on book</Pill>}</td>
+                  <td className="text-left">{mw?.complete ? <Pill tone="good">book walk</Pill> : <Pill tone="warn" title="Orders priced beyond 0.5–2x fair value are not counted">only {compactUsd(mw?.filled ?? 0)} within 2× FV</Pill>}</td>
                   <td className="text-faint">{ago(book.ts)}</td>
                 </tr>
               ) : null}
