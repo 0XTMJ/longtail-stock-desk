@@ -30,8 +30,10 @@ function collect(): Item[] {
   const items: Item[] = [];
   main.querySelectorAll("section[data-toc], h2").forEach((h) => {
     if (h.closest("[role=region], [data-toc-skip], dialog, figure")) return;
-    // A numbered Section stands for every titled block inside it.
-    const target = h.matches("section[data-toc]") ? h : (h.closest("section[data-toc]") ?? h.closest("section") ?? h);
+    // A numbered Section stands for every titled block inside it: use the outermost labelled section.
+    let target: Element | null = null;
+    for (let el: Element | null = h; el && el !== main; el = el.parentElement) if (el.matches("section[data-toc]")) target = el;
+    target = target ?? h.closest("section") ?? h;
     if (seen.has(target)) return;
     seen.add(target);
     // A section's data-toc is its short label; a bare heading is cut to its first two words.

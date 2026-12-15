@@ -71,7 +71,7 @@ export default async function Screen({ searchParams }: { searchParams: Promise<{
         const rs = rows.filter((r) => r.category === k).slice(0, sel === k ? 1000 : k === "no_flow" ? 60 : 200);
         if (!rs.length) return null;
         return (
-          <Tile key={k} id={k} title={<>{l} <span className="num text-[0.85em] text-muted-foreground">{rows.filter((r) => r.category === k).length.toLocaleString()} pools</span></>}>
+          <Tile key={k} id={k} toc={l} title={<>{l} <span className="num text-[0.85em] text-muted-foreground">{rows.filter((r) => r.category === k).length.toLocaleString()} pools</span></>}>
             <div className="table-frame">
               <table className="btst-table">
                 <thead>
