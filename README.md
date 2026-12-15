@@ -6,7 +6,7 @@ Across every tokenized stock and ETF in CoinGecko's RWA universe that has a Sola
 Built for the CoinGecko API × Superteam **Long Tail** hackathon, Trading & Financial Markets track (1–15 Dec 2026).
 
 - **Live app:** https://desk.basispoint.xyz
-- **Demo video (3 min):** _link added at submission_ · script in [`docs/demo-script.md`](docs/demo-script.md)
+- **Demo video (2:47):** _link added at submission_ · narration and how to sign a $10 test fill in [`docs/demo-script.md`](docs/demo-script.md)
 
 | Overview | Fill desk (NVDAx) | Price consistency (NVDA) |
 | --- | --- | --- |

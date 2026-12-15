@@ -1,39 +1,87 @@
-# Demo script (3:00)
+# Demo script (2:47)
 
-Recording: 1440×900 browser, the site's default light theme, wallet extension installed with ~$20 USDC for the live fill.
-Record on a weekday in US market hours (Mon 14 or Tue 15 Dec): JupiterZ RFQ quotes about six times as many names as at weekends. On Monday, record after 14:46 UTC, when the weekend scoreboard on `/consistency` fills in.
-In the same session, retake the README screenshots with `node scripts/screenshots.mjs` and paste the headline line it prints under the desktop row, so the README, the screenshots and the video show the same numbers.
-Numbers in [brackets] are read off the live site on the day. The value inside each bracket is what the site showed on Sun 13 Dec around 13:45 UTC (weekend session), as a guide to the size of the number: say the figure on screen, not the guide.
+The submission video is a screen recording of https://desk.basispoint.xyz, made on Tue 15 Dec 2026 (a weekday, US pre-market and open), with an on-device synthetic voice-over. Each scroll and purple highlight fires as the voice starts the line it shows. The address desk.basispoint.xyz sits as a watermark at the bottom of every page.
 
-## 0:00–0:15 · The question
-Overview page.
-> "CoinGecko tracks over a thousand tokenized assets; 800 of them have a Solana token, and most barely trade.
-> If you want to buy one, where do you actually get filled, is the price even well defined, and does anyone get paid to provide liquidity?"
+Below: what is said, and what is on screen. Figures are those on the site at recording time; the site is live, so they move. Quotes refresh every 10 minutes, so the fill lines are worded to hold ("well under half", "close to two hundred") rather than quote a single number.
 
-Read the headline (the lead finding: "RFQ beats the AMM on [15] tokenized stocks at $25k, and is the only way to fill [38] more"), then scroll the four numbered sections, 01 to 04, one per question. Stop on the fill map in 01: "every row is a token, every cell an all-in cost against a fair value we build ourselves."
-Optional (if time): the **Titan against Jupiter** table in 01: "paired quotes: Titan's router beats Jupiter's AMM router [71–87]% of the time, but from $100k JupiterZ RFQ wins by [27–321] bps."
+## 0:00–0:23 · The question (overview, `/`)
 
-## 0:15–1:00 · Where do you get filled (`/fill`)
-1. `/fill` opens on **NVDAx**; pick $100k buy. "Jupiter's AMM route costs [44] bps against fair value; Ultra hands the same order to JupiterZ RFQ at [9.5] bps. Note the 10 bps Ultra fee is included: comparing raw outAmounts makes RFQ look worse than it is."
-2. Point at the **RFQ against the AMM** line ("JupiterZ RFQ beats the AMM route from [$100k]"), then switch to **$250k**: the AMM route is [177] bps, RFQ still [9.5].
-3. Search **CRDOon** (Credo, an Ondo long-tail token). "No pools, Jupiter's AMM router calls it untradable, but RFQ fills $25k within [z] bps of fair value, because Ondo mints to order." Check before recording: on Sun 13 Dec CRDOon had no route at all and only a 2-source fair value, so no cost in bps was shown. If it still shows none on the day, use another RFQ-only name from the overview's RFQ-only column.
-4. Scroll to **Live executable quote**, connect wallet, keep the live size at **$10** (the page ladder size is offered too), **sign a small buy**. Show the success line, click through to `/receipts`: quoted vs executed vs FV.
+> Long-Tail Stock Desk. Eight hundred tokenized stocks and ETFs have a token on Solana, and most of them barely trade.
+> So where do you actually get filled? Is the price even well defined? And does anyone get paid to provide liquidity?
+> Today, a Tuesday: RFQ beats the AMM on thirty-eight names at $25k, and it is the only way to fill sixty-five more.
 
-## 1:00–1:40 · Is the price right (`/consistency`)
-1. NVDA reference stack: "[5] independent sources: Hyperliquid builder dexes, Lighter, Aster, Pacifica, Ostium and CEX perps from CoinGecko's derivatives feed folded into one. Band [3.8] bps."
-2. Open **LIT**: "every perp venue lists a crypto coin called LIT, so the sources agree with each other at about $2 while the stock is about $54. A median can't see that; we check every source against the stock's own price, so LIT gets no fair value instead of a wrong one." (Same story in one line: CL is crude oil on every venue, so Colgate has no fair value.)
-3. Pick a long-tail name (e.g. **CRDO**): "two or three sources, a wider band: we refuse to quote a cost in bps against a low-confidence fair value."
-4. Cross-issuer gaps on NVDA: "four issuers, all within [3] bps of fair value; a token with no real pool says 'no clean quote' rather than a fake gap."
-5. Coverage table: "[98]% of tier-C names have no high-confidence fair value."
-6. Weekend scoreboard: "which source's Sunday-night price called Monday's open: [every source beat Friday's close; the broad ones, e.g. CEX perps on 46 names], [88] bps; Friday's close missed the same names by [168] bps." (No clear single winner on 14 Dec: the top row, Hyperliquid io at [70] bps, covers only [14] names; say "one weekend" out loud.)
-7. One line on units: "CoinGecko trade prices for these Token-2022 tokens are per raw unit; NVDAx reads +29 bps rich until you apply the onchain multiplier."
+On screen: the "Tokenized names on Solana: 800" stat (1,117 mints, 13 issuers), then the headline.
 
-## 1:40–2:30 · Does LP pay (`/lp`, `/screen`)
-1. `/lp` scoreboard, **by DEX**: "[145] pools with enough trades for a verdict: [47] reward their LPs, [43] don't, the rest can't be told from zero. Meteora pools do best, [16] of [31] rewarded and [1] not; on Raydium CLMM and Orca more pools lose than win." Switch to **by liquidity**: "smaller pools do better: $10k–$100k [26] rewarded, [13] not; $1M and over [2] rewarded, [7] not."
-2. Open **NVDAx/USDC on Raydium CLMM**, the busiest pool: cumulative chart. "Fees [$1,029], adverse selection [−$2,361], net [−$1,332], with the 90% interval entirely below zero. LPs were ahead on [0] of [3] days. Weekends are the least bad: [−5.6] bps of volume against [−18.2] in regular hours."
-3. **LP vs holding** panel, $10k: "the way LP planners show it, this position beat holding by [$4]. Marked against fair value an hour after each trade, the same position lost [$5]. Fees are visible; adverse selection is not."
-4. `/screen` top: "[10] of the [52] pools advertising a fee APR above 20% lose money after markouts." Then the categories: "LP hedged: net positive after markouts and a perp to hedge on. Avoid: fee APR below the LVR implied by perp volatility. And [427] pools have liquidity without flow."
-5. Optional (if time), over the **Vol check** column: "Volume can come from somewhere you'd never guess. On Saturday 12 Dec, with the stock market shut, about 15 pump.fun memecoins launched priced in Backpack's RBLX token, so buying one meant buying RBLX first. A $1.5k Meteora pool traded $112k in four hours, RBLX hit $152 against a fair value near $77, and its LPs took $1,567 in fees, about the whole pool. None of that was demand for Roblox shares." These are fixed 12 Dec figures, so say them as written. By Monday the burst has left the 24h window and the pool will no longer be flagged, so point at whichever pools the column flags on the day rather than searching for RBLX.
+## 0:23–1:21 · Where do you get filled (`/fill`)
 
-## 2:30–3:00 · Method
-`/method`: "CoinGecko defines the universe, every pool and trade behind the LP numbers, and the CEX perps in the fair value. Pool fees and token multipliers are read onchain and Meteora fees are checked against Meteora's own figures; every number has a source and timestamp, receipts prove the quotes, and the whole thing runs from the README with docker compose."
+> Here is Nvidia's xStocks token, for a $100k buy.
+> Its fair value comes from five independent sources, agreeing within a few basis points.
+> Jupiter's AMM route costs about thirty-five basis points. Jupiter Ultra hands the same order to JupiterZ RFQ, for well under half that, fee included.
+
+On screen: NVDAx at $100k: the consensus fair value tile, then "Every route for a $100,000 buy, ranked" (JupiterZ RFQ ~15 bps all-in, Jupiter Metis AMM ~37, Titan ~48; the Manifest book has only a few hundred dollars within 2× fair value).
+
+> At a quarter of a million, the AMM route costs close to two hundred basis points. RFQ barely moves.
+
+On screen: the same table at $250k (AMM ~194 bps, Titan ~201, RFQ ~13).
+
+> The long tail is different. Credo's Ondo token has no pools at all, so Jupiter's AMM router can't touch it. Only JupiterZ RFQ fills it.
+> But only two sources back that fair value, so the desk shows no cost in basis points. A wrong number is worse than none.
+
+On screen: CRDOon (tier C): "No AMM route at any size: only JupiterZ RFQ fills this token", then its low-confidence fair value ("Fewer than 3 independent sources agree: costs are not shown in bps").
+
+> You can trade from here too. Connect a Solana wallet, pick the ten-dollar test size, and sign the live quote in your own wallet. Your keys never leave it.
+> The signed swap goes to Jupiter, and a receipt records the quoted price, the filled price and fair value.
+
+On screen: the "Live executable quote" panel with its $10 / $100 / page-size buttons and a live Jupiter Ultra quote, then the Connect wallet button and the Receipts page in the header. See "Trading from the desk" below.
+
+## 1:21–1:56 · Is the price right (`/consistency`)
+
+> Is the price right? For Nvidia, perps on Hyperliquid, Lighter, Aster and Pacifica agree to within a few basis points.
+
+On screen: NVDA's reference stack: five kept sources, high confidence.
+
+> But tickers collide. On every perp venue, LIT is a crypto coin at two dollars; the stock is near fifty-four. A median can't see that, so we check each source against the stock's own price, and LIT gets no fair value, rather than a wrong one.
+
+On screen: LIT's reference stack: Aster, Lighter and Pacifica at ~$2.00, each marked "collision"; no fair value.
+
+> Which source called Monday's open? Priced on Sunday night, the perp venues missed by ninety to a hundred and ten basis points. Friday's close missed by about one seventy-five. One weekend: a first reading.
+
+On screen: the weekend scoreboard, "Price at Sun 20:00 ET" table (Lighter 91 bps, Aster 101, Hyperliquid xyz 109, CEX perps 88, against Friday's close at 168–187).
+
+## 1:56–2:27 · Does LP pay (`/lp`, `/screen`)
+
+> Does providing liquidity pay? Every swap in every pool is marked against fair value an hour later.
+> Of two hundred and twenty-five pools with enough trades, fifty-five reward their LPs, and eighty-one don't. Meteora does best.
+
+On screen: the `/lp` header, then the scoreboard by DEX (225 pools with a verdict, 55 rewarded / 81 not, median −2.2 bps of volume; Meteora 10 rewarded / 5 not).
+
+> Nvidia's busiest pool, on Raydium, earned about twenty-six hundred dollars in fees, and lost about six thousand to adverse selection.
+
+On screen: NVDAx/USDC on Raydium CLMM: not rewarded, fees $2,589, adverse selection −$6,113, net −$3,525, LPs ahead on 0 of 5 days.
+
+> So a high fee APR is no reason to LP: fifty-one of a hundred and thirty-nine pools advertising over twenty percent lose money once trades are marked.
+
+On screen: the `/screen` lead paragraph.
+
+## 2:27–2:47 · Method and close (`/method`)
+
+> CoinGecko defines the universe, supplies every pool and trade, and the exchange perps in the fair value. Fees and token multipliers are read onchain, from Solana.
+> Every number has a source and a timestamp. Long-Tail Stock Desk, at desk.basispoint.xyz.
+
+On screen: "Powered by CoinGecko" with its endpoint table, then a closing slide: the BasisPoint logo, "Long-Tail Stock Desk" and desk.basispoint.xyz.
+
+## Trading from the desk ($10 test fill)
+
+Any token page on `/fill` has a **Live executable quote** panel:
+
+1. Click **Connect wallet** (top right) and approve in a Wallet Standard wallet (Phantom, Backpack, Solflare, …) holding a little USDC (and SOL for fees). To sell, hold the token.
+2. Pick the size on the panel: **$10** (the default), **$100**, or the page's ladder size. Buy or sell follows the page's buy/sell switch.
+3. Click **Refresh live quote**. The desk asks Jupiter Ultra for an order for your wallet and shows the router (Metis AMM, JupiterZ RFQ, …), the route and the all-in cost against fair value, including Ultra's fee.
+4. Click **Sign … in your wallet**. Your wallet shows the transaction; approve it. The desk only ever asks the wallet to sign, never to sign and send, and never sees your keys.
+5. The desk sends the signed transaction to Jupiter's execute endpoint and saves a receipt: quoted price, filled price, fair value, quoted cost, realised cost and slippage in bps, and the transaction on Solscan. It shows on **`/receipts`**.
+
+Only transactions Jupiter actually submitted are recorded, so `/receipts` lists real swaps only.
+
+## Rebuilding the video
+
+From the folder above this repo, `video/desk/` (not part of this repo): `python3 video/desk/build.py` speaks each line with macOS `say` and writes the cue list; `node video/desk/record.mjs video/desk/cues.json` records the frames from the live site; `video/encode.swift` makes the MP4. Check `video/desk/figures.json` against the lines above after each take.
