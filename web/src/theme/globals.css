@@ -98,7 +98,7 @@
   h3 {
     font-family: var(--font-display), Georgia, serif;
     font-weight: 400;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
   }
   a {
     text-underline-offset: 3px;
@@ -118,10 +118,9 @@
     border-top: 1px solid var(--rule-strong);
     padding-top: 1rem;
   }
-  /* Small label, used above sub-tables and quiet stats. */
+  /* Small label above stats and sub-tables: regular weight, no tracking, as on the Atlas. */
   .tile-label {
-    @apply text-xs font-medium text-muted-foreground;
-    letter-spacing: 0.01em;
+    @apply text-xs text-muted-foreground;
   }
   .kicker {
     @apply font-sans text-xs font-medium uppercase text-muted-foreground;
@@ -131,13 +130,13 @@
     font-family: var(--font-display), Georgia, serif;
     font-variant-numeric: lining-nums tabular-nums;
     font-feature-settings: "tnum" 1, "zero" 0;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
   }
   .display {
     font-family: var(--font-display), Georgia, serif;
     font-weight: 400;
     font-optical-sizing: auto;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
   }
   .prose-body {
     max-width: 68ch;
@@ -190,7 +189,7 @@
   font-family: var(--font-display), Georgia, serif;
   font-variant-numeric: lining-nums tabular-nums;
   font-size: 0.8125rem;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
 }
 /* Text cells (names, issuers, reasons). */
 .btst-table :where(td:first-child),
