@@ -26,7 +26,7 @@ function Split({ title, data }: { title: string; data: LpStats["by_session"] }) 
   if (!keys.length) return null;
   return (
     <div>
-      <div className="display mb-2 text-base text-foreground">{title}</div>
+      <div className="display mb-2 text-[1.2rem] leading-snug text-foreground">{title}</div>
       <div className="table-wide"><table className="btst-table">
         <thead><tr><th>Bucket</th><th>Trades</th><th>Volume</th><th>LP fee</th><th>Edge at trade</th><th>Marked 5m</th><th>Marked 1h</th><th>1h, bps of vol</th></tr></thead>
         <tbody>

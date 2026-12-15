@@ -134,7 +134,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
         <Tile title="Fair value, consensus" right={<Link prefetch={false} className="link text-sm" href={`/consistency?u=${encodeURIComponent(t.underlying)}`}>Sources →</Link>}>
           {fv ? (
             <>
-              <div className="display text-[2.75rem] leading-none">{fv.fv != null ? `$${px(fv.fv)}` : "–"}</div>
+              <div className="display text-[3rem] leading-none">{fv.fv != null ? `$${px(fv.fv)}` : "–"}</div>
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <Pill tone={fv.confidence === "high" ? "good" : fv.confidence === "low" ? "warn" : "bad"}>{fv.confidence} confidence</Pill>
                 <span><span className="num text-foreground">{fv.n_sources}</span> sources</span>
@@ -164,7 +164,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
           <Sources>Largest size whose best all-in cost is within the threshold.</Sources>
         </Tile>
         <Tile toc="RFQ vs AMM" title="RFQ against the AMM">
-          <p className="display text-[1.25rem] leading-snug">
+          <p className="display text-[1.375rem] leading-snug">
             {!metisAny && rfqAny ? (
               <>No AMM route at any size: <span className="font-medium">only JupiterZ RFQ fills this token</span>.</>
             ) : cross ? (

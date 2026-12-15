@@ -37,7 +37,7 @@ export default async function Screen({ searchParams }: { searchParams: Promise<{
         capacity is left before fees drop below a 10% APR hurdle, and whether RFQ takes the large flow.
       </PageHeader>
       {highAprLose.length ? (
-        <p className="max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
+        <p className="max-w-[72ch] text-[0.95rem] leading-relaxed text-muted-foreground">
           <span className="text-foreground">A high fee APR is not a reason to LP.</span>{" "}
           Of the {highApr.length} pools with a verdict that advertise a fee APR above {FEE_APR_BAR * 100}%, {highAprLose.length} lose money once
           every trade is marked against fair value an hour later
@@ -51,7 +51,7 @@ export default async function Screen({ searchParams }: { searchParams: Promise<{
         </p>
       ) : null}
       {volHigh.length + volLow.length ? (
-        <p className="max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
+        <p className="max-w-[72ch] text-[0.95rem] leading-relaxed text-muted-foreground">
           <span className="text-foreground">Volume check.</span> On {volHigh.length} pools CoinGecko&apos;s 24h volume is more than twice the trades
           we collected{volLow.length ? <>, and on {volLow.length} less than half</> : null}: flagged in the Vol check column.
         </p>

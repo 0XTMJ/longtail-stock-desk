@@ -35,7 +35,7 @@ async function FeeCheck() {
   const lifted = judged.filter((r) => (ratio(r) ?? 0) > 1.05).sort((a, b) => (ratio(b) ?? 0) - (ratio(a) ?? 0));
   return (
     <Tile title="Fee model check: Meteora DLMM">
-      <p className="mb-4 max-w-[80ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
+      <p className="mb-4 max-w-[80ch] text-base leading-relaxed text-muted-foreground">
         Onchain we can read a DLMM pool&apos;s base fee, not its variable fee. Meteora&apos;s data API reports what LPs earned. On {within} of{" "}
         {judged.length} pools with at least $5k of 24h volume, the base fee is within 5% of Meteora&apos;s figure
         {lifted.length ? <>; the variable fee adds more than 5% on {lifted.length} (largest: {lifted[0]!.name}, {((ratio(lifted[0]!)! - 1) * 100).toFixed(0)}% more)</> : null}.
@@ -76,7 +76,7 @@ export default async function Method() {
       </PageHeader>
 
       <Tile title="Powered by CoinGecko">
-        <p className="mb-4 max-w-[80ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
+        <p className="mb-4 max-w-[80ch] text-base leading-relaxed text-muted-foreground">
           CoinGecko data drives the universe, the tiers, the pool and trade data behind every LP number, and the CEX perps that make the fair
           value independent of any one venue. Data provided by{" "}
           <a className="link" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko</a>.
@@ -88,7 +88,7 @@ export default async function Method() {
       </Tile>
 
       <Tile toc="Fair value" title="Fair value: a consensus that does not trust any single source">
-        <ol className="max-w-[80ch] list-decimal space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:font-mono marker:text-faint">
+        <ol className="max-w-[80ch] list-decimal space-y-2 pl-5 text-base leading-relaxed text-muted-foreground marker:font-mono marker:text-faint">
           <li>One price per independent source and minute (table below). Venues without a live two-sided book, or with stale timestamps, are dropped.</li>
           <li>Collision filter: a price more than 3× away from the underlying&apos;s stock price (Jupiter&apos;s stock reference, which never votes) is a
             different asset with the same ticker, such as a crypto coin listed as F, ON, LIT or SUI. Then a price outside [median ÷ 1.5, median × 1.5]
@@ -110,7 +110,7 @@ export default async function Method() {
       </Tile>
 
       <Tile toc="Units" title="Units: getting the token amount right">
-        <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:text-rule-strong">
+        <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-base leading-relaxed text-muted-foreground marker:text-rule-strong">
           <li>Tokenized stocks are Token-2022 mints with a scaled-UI-amount extension. We read it onchain (getMultipleAccounts) every hour: UI amount = raw × multiplier ÷ 10^decimals, using the new multiplier once its effective time has passed. One UI token = one share.</li>
           <li>We never assume a multiplier of 1.0: a mint whose state is unknown gets no cost.</li>
           <li>CoinGecko onchain trade amounts and prices for these tokens are per raw (pre-scaled) unit: NVDAx (multiplier 1.0028) trades show +29 bps against FV before the correction and +1 bps after; MCDx (1.026) +279 bps before.</li>
@@ -120,7 +120,7 @@ export default async function Method() {
       </Tile>
 
       <Tile title="Fill costs (Q1)">
-        <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:text-rule-strong">
+        <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-base leading-relaxed text-muted-foreground marker:text-rule-strong">
           <li>Ladder: $1k / $25k / $100k / $250k, buy (USDC → token) and sell, every 10 minutes for tier A, hourly for B, twice a day for C (every Solana token in the CoinGecko RWA universe).</li>
           <li>Routes: Jupiter Metis (AMM aggregation), Jupiter Ultra (records the winning router: JupiterZ RFQ, Metis, OKX, …), Titan DART, Titan Gateway (when a key is set), Manifest order book (walked for the size).</li>
           <li>All-in price = USDC in or out ÷ UI tokens; cost = price ÷ FV − 1 for buys, 1 − price ÷ FV for sells, in bps.</li>
@@ -134,7 +134,7 @@ export default async function Method() {
       </Tile>
 
       <Tile title="LP economics (Q3) and the screen (Q4)">
-        <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:text-rule-strong">
+        <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-base leading-relaxed text-muted-foreground marker:text-rule-strong">
           <li>For each swap, dir = +1 if the trader bought the token. LP P&L marked at horizon h = dir × qty × (trade price − FV(t+h)) − notional × protocol fee share. h = 0 is spread + fee captured; the drift to h = 1 hour is adverse selection.</li>
           <li>Fees read onchain: Orca Whirlpool fee_rate and protocol share, Raydium CLMM AmmConfig trade/protocol/fund rates, Meteora DLMM base fee (base_factor × bin_step), replaced by Meteora&apos;s reported 24h LP fees ÷ volume where the variable fee lifts it by more than 2% (table below). Fees affect the fees / adverse-selection split and fee APR only; net markouts use executed prices, which include every fee paid. Raydium AMM v4 and PumpSwap use their published fixed fees.</li>
           <li>Verdict: 90% bootstrap CI of the summed 1-hour markouts; rewarded if the CI is above 0, not rewarded if below, break-even otherwise; no verdict under 30 marked trades.</li>
@@ -153,7 +153,7 @@ export default async function Method() {
       <FeeCheck />
 
       <Tile title="Solana">
-        <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:text-rule-strong">
+        <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-base leading-relaxed text-muted-foreground marker:text-rule-strong">
           <li>Wallet Standard connect (Phantom, Backpack, Solflare, …). The fill desk gets a Jupiter Ultra order for your wallet, prices it against FV, asks your wallet to sign, submits the signed bytes and stores a receipt with the executed amounts. Keys never leave the wallet.</li>
           <li>Onchain reads: Token-2022 scaled-UI multipliers for every mint; pool fee configs for Orca, Raydium CLMM and Meteora DLMM.</li>
           <li>Manifest (Solana CLOB) books for every universe market; Pacifica (Solana perp DEX) as a fair-value source and hedge venue.</li>

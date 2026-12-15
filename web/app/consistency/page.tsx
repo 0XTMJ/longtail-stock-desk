@@ -78,7 +78,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
           {fv ? (
             <>
               <div className="mb-4 flex flex-wrap items-baseline gap-x-5 gap-y-2">
-                <span className="display text-[2.75rem] leading-none">{fv.fv != null ? `$${px(fv.fv)}` : "–"}</span>
+                <span className="display text-[3rem] leading-none">{fv.fv != null ? `$${px(fv.fv)}` : "–"}</span>
                 <Pill tone={fv.confidence === "high" ? "good" : fv.confidence === "low" ? "warn" : "bad"}>{fv.confidence} confidence</Pill>
                 <span className="text-xs text-muted-foreground"><span className="num text-foreground">{fv.n_sources}</span> independent sources</span>
                 <span className="text-xs text-muted-foreground">band <span className="num text-foreground">{fv.band_bps?.toFixed(1) ?? "–"}</span> bps</span>
@@ -171,7 +171,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
           <div className="grid gap-8 lg:grid-cols-2">
             {[["Price at Mon 09:29 ET (pre-open)", sbPre], ["Price at Sun 20:00 ET (weekend only)", sbSun]].map(([title, rows]) => (
               <div key={title as string}>
-                <div className="display mb-2 text-base text-foreground">{title as string}</div>
+                <div className="display mb-2 text-[1.2rem] leading-snug text-foreground">{title as string}</div>
                 <div className="table-wide"><table className="btst-table">
                   <thead><tr><th>Source</th><th>Names</th><th>Median error</th><th>Fri close error</th><th>Beat Fri close</th><th>Direction hit</th></tr></thead>
                   <tbody>
@@ -211,7 +211,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
             </tbody>
           </table></div>
           <Sources>A = top 12 underlyings by tokenized volume, B = next 40, C = the rest.</Sources>
-          <div className="display mt-6 text-base text-foreground">Dispersion by tier and session (all minutes collected)</div>
+          <div className="display mt-6 text-[1.2rem] leading-snug text-foreground">Dispersion by tier and session (all minutes collected)</div>
           <div className="table-wide mt-1"><table className="btst-table">
             <thead><tr><th>Tier</th>{SESS.map((s) => <th key={s}>{s}</th>)}</tr></thead>
             <tbody>

@@ -69,7 +69,7 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-size: 0.9375rem;
+    font-size: 1rem;
     line-height: 1.6;
     font-feature-settings: "kern" 1;
     font-optical-sizing: auto;
@@ -119,6 +119,20 @@
     padding-top: 1rem;
   }
   /* Small label above stats and sub-tables: regular weight, no tracking, as on the Atlas. */
+  /* Block titles at the Atlas sizes: a full-width block is an Atlas section (24 / 28px); a block in a column grid or
+     inside a numbered section is an Atlas figure (19.2px). */
+  .tile-title {
+    font-size: 1.5rem;
+  }
+  @media (min-width: 640px) {
+    .tile-title {
+      font-size: 1.75rem;
+    }
+  }
+  .grid > .tile .tile-title,
+  .numbered .tile .tile-title {
+    font-size: 1.2rem;
+  }
   .tile-label {
     @apply text-xs text-muted-foreground;
   }

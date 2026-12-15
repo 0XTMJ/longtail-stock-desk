@@ -72,20 +72,20 @@ export function SiteHeader() {
         <div className="flex items-center justify-between gap-3 pb-3 pt-4 md:pt-5">
           <div className="min-w-0">
             <Link href="/" className="flex items-baseline gap-2.5" aria-label="Long-Tail Stock Desk, home">
-              <span className="font-sans text-sm font-semibold tracking-tight text-foreground md:text-[0.9375rem]">BasisPoint</span>
+              <span className="font-sans text-[15px] font-semibold tracking-tight text-foreground">BasisPoint</span>
               <span className="h-4 w-px shrink-0 self-center bg-rule-strong" aria-hidden />
-              <span className="display whitespace-nowrap text-[1.125rem] leading-none text-foreground md:text-[1.375rem]">
+              <span className="display whitespace-nowrap text-[19px] leading-none text-foreground">
                 <span className="hidden min-[520px]:inline">Long-Tail </span>Stock Desk
               </span>
             </Link>
-            {current ? <p className="mt-1 font-sans text-xs text-ink-2 md:hidden">{current}</p> : null}
+            {current ? <p className="mt-1 font-sans text-[13px] leading-tight text-ink-2 md:hidden">{current}</p> : null}
           </div>
           <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
             <ConnectButton />
             <button
               ref={btnRef}
               type="button"
-              className="-mr-1 flex items-center gap-1 rounded-sm px-1 py-1 font-sans text-sm text-foreground md:hidden"
+              className="-mr-1 flex items-center gap-1 rounded-sm px-1 py-1 font-sans text-[15px] text-foreground md:hidden"
               aria-expanded={open}
               aria-controls="site-menu"
               onClick={() => setOpen((o) => !o)}

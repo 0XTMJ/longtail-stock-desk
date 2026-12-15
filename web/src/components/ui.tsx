@@ -8,7 +8,7 @@ export function Tile({ title, right, children, className, id, toc }: { title?: R
     <section id={id} data-toc={toc} className={`tile min-w-0 ${className ?? ""}`}>
       {title || right ? (
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          {title ? <h2 className="display text-[1.3125rem] leading-snug text-foreground">{title}</h2> : <span />}
+          {title ? <h2 className="tile-title display leading-snug text-foreground">{title}</h2> : <span />}
           {right ? <div className="text-sm">{right}</div> : null}
         </div>
       ) : null}
@@ -22,7 +22,7 @@ export function Section({ n, kicker, lead, children, right, id, toc }: {
   n: string; kicker: string; lead: React.ReactNode; children?: React.ReactNode; right?: React.ReactNode; id?: string; toc?: string;
 }) {
   return (
-    <section id={id} data-toc={toc ?? kicker} className="scroll-mt-6 border-t border-foreground/80 pt-5">
+    <section id={id} data-toc={toc ?? kicker} className="numbered scroll-mt-6 border-t border-foreground/80 pt-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div className="kicker"><span className="num text-foreground">{n}</span> · {kicker}</div>
         {right ? <div className="text-sm">{right}</div> : null}
@@ -37,11 +37,11 @@ export function Section({ n, kicker, lead, children, right, id, toc }: {
 export function Lead({ value, children, unit }: { value: React.ReactNode; unit?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="grid items-end gap-x-6 gap-y-2 md:grid-cols-[auto_1fr]">
-      <div className="display whitespace-nowrap text-[3.25rem] leading-none text-foreground md:text-[4.25rem]">
+      <div className="display whitespace-nowrap text-[3rem] leading-none text-foreground sm:text-[3.5rem]">
         {value}
-        {unit ? <span className="ml-1 text-[1.75rem] text-muted-foreground md:text-[2rem]">{unit}</span> : null}
+        {unit ? <span className="ml-1 text-[1.5rem] text-muted-foreground sm:text-[1.75rem]">{unit}</span> : null}
       </div>
-      <p className="display max-w-[46ch] pb-1 text-[1.25rem] leading-snug text-foreground md:text-[1.375rem]">{children}</p>
+      <p className="display max-w-[46ch] pb-1 text-[1.375rem] leading-snug text-foreground">{children}</p>
     </div>
   );
 }
@@ -55,8 +55,8 @@ export function Stat({ label, value, sub }: { label: string; value: React.ReactN
   return (
     <div className="min-w-0 pr-6 md:border-l md:border-rule md:px-6 md:first:border-l-0 md:first:pl-0">
       <div className="tile-label">{label}</div>
-      <div className="num mt-0.5 text-xl text-foreground">{value}</div>
-      {sub ? <div className="mt-0.5 text-xs leading-snug text-faint">{sub}</div> : null}
+      <div className="num mt-1.5 text-[1.375rem] leading-none text-foreground">{value}</div>
+      {sub ? <div className="mt-1.5 text-xs leading-snug text-faint">{sub}</div> : null}
     </div>
   );
 }
@@ -103,7 +103,7 @@ export function PageHeader({ title, kicker, children }: { title: React.ReactNode
     <header className="min-w-0">
       {kicker ? <div className="kicker mb-2.5">{kicker}</div> : null}
       <h1 className="display max-w-[26ch] text-[2.25rem] leading-[1.05] text-foreground md:text-[2.75rem]">{title}</h1>
-      {children ? <div className="display mt-2.5 max-w-[60ch] text-[1.125rem] leading-normal text-muted-foreground md:text-[1.25rem]">{children}</div> : null}
+      {children ? <div className="display mt-2.5 max-w-[60ch] text-[1.25rem] leading-[1.45] text-muted-foreground">{children}</div> : null}
     </header>
   );
 }

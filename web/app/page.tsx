@@ -232,7 +232,7 @@ export default async function Overview() {
               <Stat label="Fair-value minutes" value={(dc?.fv_minutes ?? 0).toLocaleString()} sub="one consensus price per underlying a minute" />
               <Stat label="Reference prints" value={(dc?.refs ?? 0).toLocaleString()} sub="perp DEXs, CEX perps, issuer prices" />
             </StatRow>
-            <p className="prose-body text-sm text-muted-foreground">
+            <p className="prose-body text-[0.95rem] leading-relaxed text-muted-foreground">
               Fair value is a liquidity-weighted median of independent perp prices. Jupiter&apos;s own stock price never votes.
             </p>
           </div>
