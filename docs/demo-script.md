@@ -17,7 +17,7 @@ Optional (if time): the **Titan against Jupiter** table in 01: "paired quotes: T
 1. `/fill` opens on **NVDAx**; pick $100k buy. "Jupiter's AMM route costs [44] bps against fair value; Ultra hands the same order to JupiterZ RFQ at [9.5] bps. Note the 10 bps Ultra fee is included: comparing raw outAmounts makes RFQ look worse than it is."
 2. Point at the **RFQ against the AMM** line ("JupiterZ RFQ beats the AMM route from [$100k]"), then switch to **$250k**: the AMM route is [177] bps, RFQ still [9.5].
 3. Search **CRDOon** (Credo, an Ondo long-tail token). "No pools, Jupiter's AMM router calls it untradable, but RFQ fills $25k within [z] bps of fair value, because Ondo mints to order." Check before recording: on Sun 13 Dec CRDOon had no route at all and only a 2-source fair value, so no cost in bps was shown. If it still shows none on the day, use another RFQ-only name from the overview's RFQ-only column.
-4. Scroll to **Live executable quote**, connect wallet, **sign a small buy**. Show the success line, click through to `/receipts`: quoted vs executed vs FV.
+4. Scroll to **Live executable quote**, connect wallet, keep the live size at **$10** (the page ladder size is offered too), **sign a small buy**. Show the success line, click through to `/receipts`: quoted vs executed vs FV.
 
 ## 1:00–1:40 · Is the price right (`/consistency`)
 1. NVDA reference stack: "[5] independent sources: Hyperliquid builder dexes, Lighter, Aster, Pacifica, Ostium and CEX perps from CoinGecko's derivatives feed folded into one. Band [3.8] bps."

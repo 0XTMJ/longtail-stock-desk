@@ -14,8 +14,13 @@ type Quote = {
 const b64ToBytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const bytesToB64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
 
-export function LiveQuote({ mint, side, size, symbol }: { mint: string; side: "buy" | "sell"; size: number; symbol: string }) {
+/** Small test sizes for a real signed fill; the page's ladder size is offered too. Defaults to the smallest. */
+const TEST_SIZES = [10, 100] as const;
+
+export function LiveQuote({ mint, side, size: ladderSize, symbol }: { mint: string; side: "buy" | "sell"; size: number; symbol: string }) {
   const w = useWallet();
+  const sizes = [...new Set<number>([...TEST_SIZES, ladderSize])].sort((a, b) => a - b);
+  const [size, setSize] = React.useState<number>(TEST_SIZES[0]);
   const [q, setQ] = React.useState<Quote | null>(null);
   const [busy, setBusy] = React.useState<null | "quote" | "sign">(null);
   const [msg, setMsg] = React.useState<{ tone: "good" | "bad"; text: React.ReactNode } | null>(null);
@@ -83,6 +88,20 @@ export function LiveQuote({ mint, side, size, symbol }: { mint: string; side: "b
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">
+        <div role="group" aria-label="Live quote size" className="inline-flex overflow-hidden rounded-sm border border-rule-strong text-xs">
+          {sizes.map((s, i) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setSize(s)}
+              disabled={busy !== null}
+              aria-pressed={s === size}
+              className={`num px-2.5 py-1 ${i ? "border-l border-rule-strong" : ""} ${s === size ? "bg-foreground text-background" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
+            >
+              ${s.toLocaleString()}
+            </button>
+          ))}
+        </div>
         <button type="button" onClick={() => void fetchQuote()} disabled={busy !== null} className="flex items-center gap-1.5 rounded-sm border border-rule-strong px-2.5 py-1 text-xs text-muted-foreground hover:border-foreground hover:text-foreground">
           {busy === "quote" ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} strokeWidth={1.5} />} Refresh live quote
         </button>

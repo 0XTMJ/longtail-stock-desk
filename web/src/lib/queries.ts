@@ -506,7 +506,7 @@ export async function receipts() {
              router: string | null; fv: number | null; fv_conf: string | null; quoted_px: number | null; actual_px: number | null;
              quoted_cost_bps: number | null; actual_cost_bps: number | null; slippage_bps: number | null; signature: string | null;
              status: string | null; error: string | null; token_symbol: string | null; issuer_name: string | null }>(
-    `select r.*, u.token_symbol, u.issuer_name from receipts r left join universe u on u.mint = r.mint order by r.ts desc limit 200`,
+    `select r.*, u.token_symbol, u.issuer_name from receipts r left join universe u on u.mint = r.mint where r.signature is not null order by r.ts desc limit 200`,
   );
 }
 

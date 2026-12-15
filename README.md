@@ -28,7 +28,7 @@ On a phone (390 px):
 | **Are the prices consistent?** | `/consistency` | A consensus fair value per underlying per minute from perp DEXs (Hyperliquid HIP-3 builder dexes, Lighter, Aster, Pacifica, Ostium) and CEX perps (CoinGecko derivatives linked by `rwa_id`), with collision rejection (against the stock's own price; commodity tickers excluded) and MAD rejection. Per-source deviations, band by session, universe coverage (how many names have a defined price at all), cross-issuer gaps, and a **weekend price-discovery scoreboard** (which source's weekend price best predicted the Monday 14 Dec open). |
 | **Do LPs get rewarded?** | `/lp` | Every swap in every tokenized-stock pool (CoinGecko onchain trades) marked against FV at the trade, +1 m, +5 m and +1 h. Fees vs adverse selection, by session and trade size, 90% bootstrap CI, verdict (none under 30 trades). Pool fees read **onchain**. A **scoreboard** of how often LPs come out ahead, and by how much, by DEX, pool size and pool age. Per pool: **LP vs holding** in dollars for a $1k–$100k deposit, and results **by day**. |
 | **Where does LP make sense?** | `/screen` | Every pool with ≥ $1k liquidity: net LP return after markouts, fee APR vs perp-implied LVR, FV quality, hedge venue, capacity at a 10% hurdle, RFQ competition, one-line reason, sorted into *LP hedged / LP unhedged / avoid / liquidity without flow*. |
-| **Do the quotes hold?** | `/receipts` | Real swaps signed from the fill desk: quoted vs executed vs FV. |
+| **Do the quotes hold?** | `/receipts` | Real swaps signed from the fill desk (live quote at $10, $100 or the page size): quoted vs executed vs FV. Only transactions Jupiter submitted are recorded. |
 
 Every formula and source is on `/method`.
 
