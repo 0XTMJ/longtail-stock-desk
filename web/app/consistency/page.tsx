@@ -170,7 +170,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
         {openDone && sbPre.length ? (
           <div className="grid gap-8 lg:grid-cols-2">
             {[["Price at Mon 09:29 ET (pre-open)", sbPre], ["Price at Sun 20:00 ET (weekend only)", sbSun]].map(([title, rows]) => (
-              <div key={title as string}>
+              <div key={title as string} className="min-w-0">
                 <div className="display mb-2 text-[1.2rem] leading-snug text-foreground">{title as string}</div>
                 <div className="table-wide"><table className="btst-table">
                   <thead><tr><th>Source</th><th>Names</th><th>Median error</th><th>Fri close error</th><th>Beat Fri close</th><th>Direction hit</th></tr></thead>
