@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CoinGeckoAttribution, Sources } from "@/components/attribution";
+import { Sources } from "@/components/attribution";
 import { FvChart } from "@/components/fv-chart";
 import { TokenSearch } from "@/components/token-search";
 import { Cost, Empty, PageHeader, Pill, Tile } from "@/components/ui";
@@ -51,7 +51,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
   });
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-8">
       <div className="space-y-5 border-b border-rule pb-6">
         <TokenSearch base="/consistency" placeholder="Pick an underlying: NVDA, TSLA, CRDO…" />
         <p className="flex flex-wrap gap-x-3.5 gap-y-1 text-sm leading-7 text-muted-foreground">
@@ -73,7 +73,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
         how the band moves by session, and what each issuer&apos;s token trades at against it.
       </PageHeader>
 
-      <div className="grid gap-10 lg:grid-cols-3">
+      <div className="grid gap-8 lg:grid-cols-3">
         <Tile title={`Reference stack, ${u}`} className="lg:col-span-2" right={fv ? <span className="text-xs text-faint">{ago(fv.ts)} · {fv.session} session</span> : null}>
           {fv ? (
             <>
@@ -98,12 +98,6 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
                   ))}
                 </tbody>
               </table></div>
-              <Sources>
-                Perp DEXs read directly (Hyperliquid HIP-3 dexes, Lighter, Aster, Pacifica, Ostium); CEX perps from CoinGecko derivatives tickers linked
-                to this RWA by rwa_id. Weight = log10 of 24h notional volume. ref:jupiter_stock is the stock price Jupiter attaches to every issuer&apos;s
-                token: shown for comparison, never used (it is one shared feed and lags the perps).
-              </Sources>
-              <CoinGeckoAttribution what="CEX perps (cex_perps: every exchange listing the RWA, folded into one volume-weighted source at CoinGecko's 5-minute snapshots)" className="mt-1" />
             </>
           ) : <Empty>No reference source lists {u}. Its tokens can only be valued against the issuer or the token&apos;s own trades.</Empty>}
         </Tile>
@@ -121,7 +115,6 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
               ))}
             </tbody>
           </table></div>
-          <Sources>Medians over every minute in the window. Ostium drops out when its market is closed; issuer prices never vote.</Sources>
         </Tile>
       </div>
 
@@ -168,17 +161,14 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
           </table></div>
         ) : <Empty>No Solana token for {u}.</Empty>}
         <Sources>
-          Executable mid = average of the best $1k buy and best $1k sell price across all quoted routes in the latest 15 minutes. A gap is only an opportunity if the buy cost on the cheap token plus
-          the sell cost on the rich one is smaller than the gap. Prices are per share (per troy ounce for gram-gold tokens), using the token-to-share
-          ratio checked against Jupiter&apos;s price. Gaps are only scored against a high-confidence FV, and a best buy or best sell below 0.5× or above 2× FV is never
-          shown as a gap: “no clean quote” means no route has real depth at $1k; “no market” means there is no route and Jupiter&apos;s price comes from an
-          empty pool; “units differ” means the token&apos;s units couldn&apos;t be matched to a share.
+          Executable mid = average of the best $1k buy and sell across routes, last 15 minutes. No clean quote = no route with real depth at $1k; no
+          market = no route; units differ = the token&apos;s units couldn&apos;t be matched to a share.
         </Sources>
       </Tile>
 
-      <Tile title="Weekend price discovery: Friday 11 Dec close to Monday 14 Dec open">
+      <Tile toc="Weekend open" title="Weekend price discovery: Friday 11 Dec close to Monday 14 Dec open">
         {openDone && sbPre.length ? (
-          <div className="grid gap-10 lg:grid-cols-2">
+          <div className="grid gap-8 lg:grid-cols-2">
             {[["Price at Mon 09:29 ET (pre-open)", sbPre], ["Price at Sun 20:00 ET (weekend only)", sbSun]].map(([title, rows]) => (
               <div key={title as string}>
                 <div className="display mb-2 text-base text-foreground">{title as string}</div>
@@ -210,8 +200,8 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
         <Sources>Error = |source price / Monday open − 1|. Direction hit = the source moved the same way from Friday&apos;s close as the open did.</Sources>
       </Tile>
 
-      <div className="grid gap-10 lg:grid-cols-2">
-        <Tile title="Is the price defined at all? Universe coverage now">
+      <div className="grid gap-8 lg:grid-cols-2">
+        <Tile toc="Coverage" title="Is the price defined at all? Universe coverage now">
           <div className="table-wide"><table className="btst-table">
             <thead><tr><th>Tier</th><th>Underlyings</th><th>Any reference</th><th>High-confidence FV</th></tr></thead>
             <tbody>
@@ -220,9 +210,8 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
               ))}
             </tbody>
           </table></div>
-          <Sources>Tiers by tokenized 24h volume from CoinGecko RWA data: A = top 12 underlyings, B = next 40, C = every other name with a Solana token.</Sources>
-          <CoinGeckoAttribution what="Universe and tiers" className="mt-1" />
-          <div className="display mt-8 text-base text-foreground">Dispersion by tier and session (all minutes collected)</div>
+          <Sources>A = top 12 underlyings by tokenized volume, B = next 40, C = the rest.</Sources>
+          <div className="display mt-6 text-base text-foreground">Dispersion by tier and session (all minutes collected)</div>
           <div className="table-wide mt-1"><table className="btst-table">
             <thead><tr><th>Tier</th>{SESS.map((s) => <th key={s}>{s}</th>)}</tr></thead>
             <tbody>
@@ -239,7 +228,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
           </table></div>
           <Sources>Cell = median FV band · median number of sources.</Sources>
         </Tile>
-        <Tile title="Who sits where: each source's median deviation from fair value, bps">
+        <Tile toc="Source bias" title="Who sits where: each source's median deviation from fair value, bps">
           <div className="table-frame">
             <table className="btst-table">
               <thead><tr><th>Source</th>{SESS.map((s) => <th key={s}>{s}</th>)}</tr></thead>
@@ -256,7 +245,7 @@ export default async function Consistency({ searchParams }: { searchParams: Prom
               </tbody>
             </table>
           </div>
-          <Sources>Signed median deviation of each source from the consensus across all names (hover for |dev| and rejection rate).</Sources>
+          <Sources>Hover a cell for |dev| and rejection rate.</Sources>
         </Tile>
       </div>
     </div>

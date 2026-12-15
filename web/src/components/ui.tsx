@@ -3,9 +3,9 @@ import Link from "next/link";
 import { VENUES, venueKey } from "@/lib/venues";
 
 /** A titled block: a hairline above and a Newsreader heading, no box. */
-export function Tile({ title, right, children, className, id }: { title?: React.ReactNode; right?: React.ReactNode; children: React.ReactNode; className?: string; id?: string }) {
+export function Tile({ title, right, children, className, id, toc }: { title?: React.ReactNode; right?: React.ReactNode; children: React.ReactNode; className?: string; id?: string; toc?: string }) {
   return (
-    <section id={id} className={`tile min-w-0 ${className ?? ""}`}>
+    <section id={id} data-toc={toc} className={`tile min-w-0 ${className ?? ""}`}>
       {title || right ? (
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           {title ? <h2 className="display text-[1.3125rem] leading-snug text-foreground">{title}</h2> : <span />}
@@ -17,18 +17,18 @@ export function Tile({ title, right, children, className, id }: { title?: React.
   );
 }
 
-/** Numbered editorial section: full-width rule, "01 · Question" kicker, a lead finding, then the evidence. */
-export function Section({ n, kicker, lead, children, right, id }: {
-  n: string; kicker: string; lead: React.ReactNode; children?: React.ReactNode; right?: React.ReactNode; id?: string;
+/** Numbered editorial section: full-width rule, "01 · Question" kicker, a lead finding, then the evidence. `toc` is its label in the page rail. */
+export function Section({ n, kicker, lead, children, right, id, toc }: {
+  n: string; kicker: string; lead: React.ReactNode; children?: React.ReactNode; right?: React.ReactNode; id?: string; toc?: string;
 }) {
   return (
-    <section id={id} className="border-t border-foreground/80 pt-5">
+    <section id={id} data-toc={toc ?? kicker} className="scroll-mt-6 border-t border-foreground/80 pt-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div className="kicker"><span className="num text-foreground">{n}</span> · {kicker}</div>
         {right ? <div className="text-sm">{right}</div> : null}
       </div>
       <div className="mt-3">{lead}</div>
-      {children ? <div className="mt-8 space-y-10">{children}</div> : null}
+      {children ? <div className="mt-5 space-y-8">{children}</div> : null}
     </section>
   );
 }
@@ -101,9 +101,9 @@ export function Cost({ v, d = 1 }: { v: number | null | undefined; d?: number })
 export function PageHeader({ title, kicker, children }: { title: React.ReactNode; kicker?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <header className="min-w-0">
-      {kicker ? <div className="kicker mb-3">{kicker}</div> : null}
-      <h1 className="display max-w-[22ch] text-[2.25rem] leading-[1.05] text-foreground md:text-[3.25rem]">{title}</h1>
-      {children ? <div className="display mt-4 max-w-[60ch] text-[1.125rem] leading-normal text-muted-foreground md:text-[1.25rem]">{children}</div> : null}
+      {kicker ? <div className="kicker mb-2.5">{kicker}</div> : null}
+      <h1 className="display max-w-[26ch] text-[2.25rem] leading-[1.05] text-foreground md:text-[2.75rem]">{title}</h1>
+      {children ? <div className="display mt-2.5 max-w-[60ch] text-[1.125rem] leading-normal text-muted-foreground md:text-[1.25rem]">{children}</div> : null}
     </header>
   );
 }

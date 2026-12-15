@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CoinGeckoAttribution, Sources } from "@/components/attribution";
+import { Sources } from "@/components/attribution";
 import { LiveQuote } from "@/components/live-quote";
 import { TokenSearch } from "@/components/token-search";
 import { Cost, Empty, PageHeader, Pill, Seg, Tile, Venue } from "@/components/ui";
@@ -119,7 +119,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
   const q = (o: Record<string, string | number>) => `/fill?${new URLSearchParams({ mint: t.mint, side, size: String(size), ...Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(v)])) })}`;
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-8">
       <SearchBar current={t.mint} />
       <div className="space-y-4">
       <PageHeader title={<>{t.token_symbol} <span className="text-muted-foreground">· {t.name}</span></>} kicker={`Fill desk · ${t.issuer_name} · tier ${t.tier}`} />
@@ -130,7 +130,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
       </p>
       </div>
 
-      <div className="grid gap-10 lg:grid-cols-3">
+      <div className="grid gap-8 lg:grid-cols-3">
         <Tile title="Fair value, consensus" right={<Link prefetch={false} className="link text-sm" href={`/consistency?u=${encodeURIComponent(t.underlying)}`}>Sources →</Link>}>
           {fv ? (
             <>
@@ -161,9 +161,9 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
               ))}
             </tbody>
           </table></div>
-          <Sources>Largest ladder size ($1k / $25k / $100k / $250k) whose best all-in cost is within the threshold of fair value.</Sources>
+          <Sources>Largest size whose best all-in cost is within the threshold.</Sources>
         </Tile>
-        <Tile title="RFQ against the AMM">
+        <Tile toc="RFQ vs AMM" title="RFQ against the AMM">
           <p className="display text-[1.25rem] leading-snug">
             {!metisAny && rfqAny ? (
               <>No AMM route at any size: <span className="font-medium">only JupiterZ RFQ fills this token</span>.</>
@@ -177,7 +177,6 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
               <>Only the AMM route quotes this token.</>
             )}
           </p>
-          <Sources>From the latest Jupiter Metis and Ultra quotes, all-in (Ultra includes its 10 bps fee).</Sources>
         </Tile>
       </div>
 
@@ -219,17 +218,14 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
             </tbody>
           </table></div>
         )}
-        <Sources>
-          All-in = USDC in or out ÷ token UI amount (raw × onchain multiplier ÷ 10^decimals), against the FV of the same minute; positive is worse than FV.
-          Quotes are indicative (no signature). Manifest via its public stats API (book walked for the size).
-        </Sources>
+        <Sources>Positive = worse than fair value. Quotes are indicative until signed.</Sources>
       </Tile>
 
-      <Tile title="Live executable quote, signed in your own wallet">
+      <Tile toc="Live quote" title="Live executable quote, signed in your own wallet">
         <LiveQuote mint={t.mint} side={side} size={size} symbol={t.token_symbol} />
       </Tile>
 
-      <div className="space-y-12">
+      <div className="space-y-8">
         <Tile title="Cost ladder: latest, bps against fair value">
           {routes.length ? (
             <div className="overflow-x-auto">
@@ -253,7 +249,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
           ) : <Empty>No recent quotes.</Empty>}
           <Sources>✕ = the route returned no quote at that size. · = not quoted.</Sources>
         </Tile>
-        <Tile title={`Cost by session, ${side} $${size.toLocaleString()}: median (p10–p90)`}>
+        <Tile toc="Cost by session" title={`Cost by session, ${side} $${size.toLocaleString()}: median (p10–p90)`}>
           {hist.length ? (
             <div className="table-wide"><table className="btst-table">
               <thead><tr><th>Route</th>{SESS.map((s) => <th key={s}>{s}</th>)}</tr></thead>
@@ -274,7 +270,7 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
               </tbody>
             </table></div>
           ) : <Empty>No history yet.</Empty>}
-          <Sources>Sessions in New York time: regular 9:30–16:00, extended 4:00–9:30 and 16:00–20:00, overnight 20:00–4:00, weekend Fri 20:00 → Sun 20:00.</Sources>
+          <Sources>Sessions in New York time.</Sources>
         </Tile>
       </div>
 
@@ -300,12 +296,10 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
             </table>
           </div>
         ) : <Empty>CoinGecko lists no centralised spot venue with volume for {t.underlying} tokens.</Empty>}
-        <Sources>CoinGecko ticker snapshots are a few minutes old, so &ldquo;last vs FV&rdquo; includes some staleness. Estimate = last price vs FV + half the quoted spread + 100 bps × size ÷ ±2% depth (linear book). Withdrawing to Solana adds the venue&apos;s fee and time.</Sources>
-        <CoinGeckoAttribution what="Venues, spreads and depth" className="mt-1" />
       </Tile>
 
-      <div className="grid gap-10 lg:grid-cols-2">
-        <Tile title={`Same stock, other issuers, $${size.toLocaleString()}`}>
+      <div className="grid gap-8 lg:grid-cols-2">
+        <Tile toc="Other issuers" title={`Same stock, other issuers, $${size.toLocaleString()}`}>
           {sibMap.length ? (
             <div className="table-wide"><table className="btst-table">
               <thead><tr><th>Token</th><th>Issuer</th><th>Best buy</th><th>Best sell</th></tr></thead>
@@ -340,7 +334,6 @@ export default async function FillPage({ searchParams }: { searchParams: SP }) {
               </tbody>
             </table></div>
           ) : <Empty>CoinGecko lists no Solana pool for this token: fills come from RFQ or an order book.</Empty>}
-          <CoinGeckoAttribution what="Pools, liquidity and volume" className="mt-2" />
         </Tile>
       </div>
     </div>

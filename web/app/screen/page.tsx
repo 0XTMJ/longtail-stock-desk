@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import Link from "next/link";
-import { CoinGeckoAttribution, Sources } from "@/components/attribution";
+import { Sources } from "@/components/attribution";
 import { Empty, PageHeader, Seg, Tile } from "@/components/ui";
 import { ago, compactUsd, dexLabel } from "@/lib/fmt";
 import { screen } from "@/lib/queries";
@@ -30,7 +30,7 @@ export default async function Screen({ searchParams }: { searchParams: Promise<{
   const volLow = rows.filter((r) => r.vol_flag === "cg_low");
   const pct0 = (v: number | null) => (v == null ? "–" : `${v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(1)}%`);
   return (
-    <div className="space-y-12">
+    <div className="space-y-8">
       <PageHeader title="Where does it make sense to LP?" kicker="Q4 · the screen">
         Every Solana pool of every tokenized stock with at least $1k of liquidity, scored on net LP return after markouts, fee APR against the
         loss-versus-rebalancing implied by perp volatility, how well the price is defined, whether a liquid perp exists to hedge, how much
@@ -52,10 +52,8 @@ export default async function Screen({ searchParams }: { searchParams: Promise<{
       ) : null}
       {volHigh.length + volLow.length ? (
         <p className="max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
-          <span className="text-foreground">Volume check.</span> On {volHigh.length} pools CoinGecko&apos;s reported 24h volume is more than
-          twice the trades we collected for the same 24 hours{volLow.length ? <>, and on {volLow.length} less than half</> : null}. Either a burst
-          passed between polls (the trades endpoint returns only the latest 300) or, on steady pools, CoinGecko&apos;s trades feed holds fewer trades than the venue reports; either way the markouts cover only part of the flow; fee APR uses the reported volume. Flagged
-          in the Vol check column; categories are unchanged.
+          <span className="text-foreground">Volume check.</span> On {volHigh.length} pools CoinGecko&apos;s 24h volume is more than twice the trades
+          we collected{volLow.length ? <>, and on {volLow.length} less than half</> : null}: flagged in the Vol check column.
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3 border-b border-rule pb-6">
@@ -109,13 +107,8 @@ export default async function Screen({ searchParams }: { searchParams: Promise<{
         );
       })}
       <Sources>
-        LVR = σ²/8 of pool value per year (constant-product formula, Milionis et al. 2022), σ from minute returns of the consensus FV; concentrated
-        pools lose more for the same σ, so this is a floor. Fee APR = 24h volume × 365 × LP fee ÷ liquidity, the figure pool pages
-        advertise, before adverse selection; Net APR is after trade-level markouts. Vol check = CoinGecko&apos;s reported 24h volume ÷ the
-        trades its feed returned for the same 24 hours, flagged outside 0.5–2×. Capacity = liquidity that could be added before fee APR (24h volume × 365 × LP fee ÷
-        liquidity) falls to 10%. Hedge = deepest perp or CEX perp for the underlying with ≥ $1M 24h volume. Updated {rows[0] ? ago(rows[0].updated_at) : "–"}.
+        Fee APR is before adverse selection; Net APR is after markouts. LVR is a floor for concentrated pools. Updated {rows[0] ? ago(rows[0].updated_at) : "–"}.
       </Sources>
-      <CoinGeckoAttribution what="Pools, liquidity, volume, CEX perps" />
     </div>
   );
 }

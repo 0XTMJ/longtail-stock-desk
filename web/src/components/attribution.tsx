@@ -1,15 +1,4 @@
-/** CoinGecko attribution, shown on every view that uses CoinGecko data. */
-export function CoinGeckoAttribution({ what, className }: { what?: string; className?: string }) {
-  return (
-    <p className={`mt-2 text-xs text-faint ${className ?? ""}`}>
-      {what ? `${what}: ` : ""}data provided by{" "}
-      <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="link">
-        CoinGecko
-      </a>
-    </p>
-  );
-}
-
+/** A short key or definition under a table or chart; method detail lives on /method. */
 export function Sources({ children }: { children: React.ReactNode }) {
-  return <p className="mt-3 max-w-[110ch] text-xs leading-relaxed text-faint">{children}</p>;
+  return <p className="mt-2 max-w-[110ch] text-xs leading-relaxed text-faint">{children}</p>;
 }

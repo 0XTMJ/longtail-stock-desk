@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CoinGeckoAttribution, Sources } from "@/components/attribution";
+import { Sources } from "@/components/attribution";
 import { LpChart } from "@/components/lp-chart";
 import { Empty, PageHeader, Pill, Seg, Stat, StatRow, Tile } from "@/components/ui";
 import { ago, compactUsd, dexLabel, shortAddr } from "@/lib/fmt";
@@ -58,6 +58,7 @@ function Scoreboard({ rows, by }: { rows: LpBucket[]; by: LpBucket["dim"] }) {
   return (
     <Tile
       id="scoreboard"
+      toc="Scoreboard"
       title="Scoreboard: which pools pay their LPs"
       right={<Seg label="Split by" items={BY.map(([k, l]) => ({ href: `/lp?by=${k}#scoreboard`, label: `by ${l}`, active: k === by }))} />}
     >
@@ -87,12 +88,7 @@ function Scoreboard({ rows, by }: { rows: LpBucket[]; by: LpBucket["dim"] }) {
           ))}
         </tbody>
       </table></div>
-      <Sources>
-        Every pool with a verdict (30+ trades marked 1h later). bps = net LP P&L marked 1h after each trade ÷ the pool&apos;s volume. A win rate alone
-        says little: look at the median and the tails. Bonding curves (pump.fun, LaunchLab, Meteora DBC, StonkFun, LetsBonk), order books (Manifest) and proprietary
-        market makers (ZeroFi, HadronFi, HumidiFi) have no LPs and are left out. Net results use executed prices, so they include every fee traders paid. Liquidity is
-        the pool&apos;s latest; age from CoinGecko&apos;s pool creation time.
-      </Sources>
+      <Sources>bps = net LP P&amp;L marked 1h ÷ pool volume. Venues with no LPs are left out.</Sources>
     </Tile>
   );
 }
@@ -132,13 +128,8 @@ function VsHold({ pool, h, d, flagged }: { pool: string; h: LpVsHold | null; d: 
         />
       </StatRow>
       <Sources>
-        Full-range constant-product equivalent, the way LP planners usually show it: a {compactUsd(d)} deposit split 50/50 at the first pool
-        snapshot ({new Date(h.t0).toUTCString().slice(5, 22)} UTC) and valued at the last ({new Date(h.t1).toUTCString().slice(5, 22)} UTC), token
-        prices from CoinGecko pool snapshots. Divergence = 2√r/(1+r) − 1 of the hold value, r = change in the price of one token in the other.
-        Fees = your share of this pool (deposit ÷ (average liquidity + deposit)) × LP fee × the volume of the trades we marked. A concentrated
-        position earns more fees and loses more to divergence. The hedged view is the same share of the 1-hour markouts: what is left after
-        hedging the price move, the measure behind this page&apos;s verdict.
-        {flagged ? " The trades we collected cover only part of this pool's reported volume (a burst between polls, or trades missing from CoinGecko's feed), so fees here are understated." : ""}
+        Full-range equivalent of a {compactUsd(d)} deposit split 50/50 at {new Date(h.t0).toUTCString().slice(5, 22)} UTC, valued at{" "}
+        {new Date(h.t1).toUTCString().slice(5, 22)} UTC.
       </Sources>
     </Tile>
   );
@@ -150,14 +141,14 @@ export default async function LpPage({ searchParams }: { searchParams: Promise<{
     const [list, board] = await Promise.all([lpList(), lpScoreboard()]);
     const by = (BY.find(([k]) => k === sp.by)?.[0] ?? "dex") as LpBucket["dim"];
     return (
-      <div className="space-y-12">
+      <div className="space-y-8">
         <PageHeader title="Do LPs get rewarded?" kicker="Q3 · trade-level LP P&L">
           Every swap against a tokenized-stock pool is marked against the consensus fair value at the trade and 1 minute, 5 minutes and
           1 hour later. Fee income minus adverse selection, per pool, with a bootstrap confidence interval and a verdict (no verdict on
           fewer than 30 marked trades).
         </PageHeader>
         <Scoreboard rows={board} by={by} />
-        <Tile title="Pools with trades, by volume">
+        <Tile toc="Pools" title="Pools with trades, by volume">
           {list.length ? (
             <div className="table-frame">
               <table className="btst-table">
@@ -184,7 +175,6 @@ export default async function LpPage({ searchParams }: { searchParams: Promise<{
               </table>
             </div>
           ) : <Empty>Markouts are computed once trades are an hour old; check back shortly.</Empty>}
-          <CoinGeckoAttribution what="Pool trades, liquidity and volume" className="mt-2" />
         </Tile>
       </div>
     );
@@ -199,7 +189,7 @@ export default async function LpPage({ searchParams }: { searchParams: Promise<{
     return { x: new Date(r.ts).toISOString(), fees: acc.fee, "marked 1h (net)": acc.mo_1h, "adverse selection": acc.mo_1h - acc.fee };
   });
   return (
-    <div className="space-y-12">
+    <div className="space-y-8">
       <PageHeader title={meta.name} kicker={`LP P&L · ${meta.dex}`}>
         Pool <span className="num text-[0.85em] text-foreground">{shortAddr(meta.pool, 6)}</span> ·{" "}
         LP fee {meta.fee_lp != null ? `${(meta.fee_lp * 100).toFixed(3)}%` : "unknown"} of notional{meta.src ? ` (${meta.src})` : ""} ·
@@ -215,13 +205,9 @@ export default async function LpPage({ searchParams }: { searchParams: Promise<{
             <Stat label="Net LP P&L (1h)" value={usd2(s.mo_1h_usd)} sub={`90% CI ${usd2(s.ci_lo)} to ${usd2(s.ci_hi)}`} />
             <Stat label="Net APR on liquidity" value={s.net_apr_bps != null ? `${(s.net_apr_bps / 100).toFixed(1)}%` : "–"} sub={`avg liquidity ${compactUsd(s.avg_liq)}`} />
           </StatRow>
-          <Tile title="Cumulative LP P&L, USD">
+          <Tile toc="Cumulative P&L" title="Cumulative LP P&L, USD">
             <LpChart data={chart} />
-            <Sources>
-              Fees = notional × LP fee. Marked 1h = LP P&L of each swap against FV one hour later, fee included; adverse selection = marked − fees.
-              Pool-level, all LPs aggregated: an individual CLMM position depends on its range. Directional exposure is hedgeable risk, not return,
-              and is excluded.
-            </Sources>
+            <Sources>Adverse selection = marked 1h − fees. Pool-level, all LPs aggregated.</Sources>
           </Tile>
           <VsHold pool={meta.pool} h={vh} d={dep} flagged={meta.vol_flag === "cg_high"} />
           <Tile title="Markout horizons">
@@ -246,7 +232,6 @@ export default async function LpPage({ searchParams }: { searchParams: Promise<{
       ) : (
         <Empty>No trades marked yet for this pool: trades are marked once they are an hour old and the fair value is high-confidence.</Empty>
       )}
-      <CoinGeckoAttribution what="Pool trades, liquidity and volume" />
     </div>
   );
 }

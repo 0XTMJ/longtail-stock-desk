@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CoinGeckoAttribution, Sources } from "@/components/attribution";
+import { Sources } from "@/components/attribution";
 import { Cost, Lead, PageHeader, Pill, Section, Stat, StatRow, Tile, Venue } from "@/components/ui";
 import { ago, compactUsd, dexLabel } from "@/lib/fmt";
 import { VENUES } from "@/lib/venues";
@@ -79,8 +79,8 @@ export default async function Overview() {
   const clear = cat("lp_hedged").length + cat("lp_unhedged").length;
 
   return (
-    <div className="space-y-16">
-      <div className="space-y-8">
+    <div className="space-y-10">
+      <div className="space-y-5">
         <PageHeader
           kicker="Tokenized stocks on Solana · from NVDA to the long tail"
           title={<>RFQ beats the AMM on {rfqBeats.length} tokenized stocks at $25k, and is the only way to fill {rfqOnly.length} more.</>}
@@ -98,6 +98,7 @@ export default async function Overview() {
       <Section
         n="01"
         kicker="Where do you get filled?"
+        toc="Fills"
         right={<Link className="link" href="/fill">Open the fill desk →</Link>}
         lead={
           <Lead value={fillable.length.toLocaleString()} unit={`/ ${quoted.length.toLocaleString()}`}>
@@ -106,7 +107,7 @@ export default async function Overview() {
           </Lead>
         }
       >
-        <div className="grid gap-10 lg:grid-cols-[1.3fr_1fr]">
+        <div className="grid gap-8 lg:grid-cols-[1.3fr_1fr]">
           <Tile title="By issuer: median best all-in cost against fair value at $25k">
             <div className="table-wide">
               <table className="btst-table">
@@ -122,10 +123,7 @@ export default async function Overview() {
                 </tbody>
               </table>
             </div>
-            <Sources>
-              Latest quote per token and route (13 h window). Tail = tier C. Costs are medians over tokens with a high-confidence fair value and a
-              route within 1,000 bps; thin only = tokens whose best $25k buy costs more than that (a pool too small for the order).
-            </Sources>
+            <Sources>Tail = tier C. Thin only = the best $25k buy costs more than 1,000 bps.</Sources>
           </Tile>
           <Tile title="Who wins Jupiter Ultra's routing, last 24 h">
             <RouterBars rows={share} />
@@ -157,16 +155,11 @@ export default async function Overview() {
                 </tbody>
               </table>
             </div>
-            <Sources>
-              Tier A tokens. Each Titan Gateway request (best of its providers) is paired with the nearest Jupiter Ultra and Metis quote for the same
-              token, side and size within 3 minutes; costs are all-in against fair value, negative = Titan cheaper. So far Titan&apos;s aggregator beats
-              Jupiter&apos;s AMM router (Metis) at every size. Ultra pulls ahead from $100k because JupiterZ RFQ market makers fill there; Titan&apos;s
-              RFQ providers (Ondo, Sunrise) are not yet enabled on our key, so this is AMM routing against AMM + RFQ.
-            </Sources>
+            <Sources>Tier A. Negative = Titan cheaper. Titan&apos;s RFQ providers aren&apos;t enabled on our key yet.</Sources>
           </Tile>
         ) : null}
 
-        <Tile title="Fill map: best all-in cost against fair value at $25k, bps">
+        <Tile toc="Fill map" title="Fill map: best all-in cost against fair value at $25k, bps">
           <div className="table-frame">
             <table className="btst-table">
               <thead>
@@ -201,18 +194,14 @@ export default async function Overview() {
               </tbody>
             </table>
           </div>
-          <Sources>
-            Cost = all-in effective price against the consensus fair value; positive is worse than fair value. Green = better than fair value, red = more
-            than 75 bps worse. Shown only where the fair value is high-confidence (three or more independent sources). Jupiter Ultra includes its 10 bps
-            fee. Universe and tiers (by tokenized 24h volume) from CoinGecko RWA data.
-          </Sources>
-          <CoinGeckoAttribution what="Universe, tiers and volumes" />
+          <Sources>Positive = worse than fair value. Green = better, red = more than 75 bps worse.</Sources>
         </Tile>
       </Section>
 
       <Section
         n="02"
         kicker="Is the price well defined?"
+        toc="Fair value"
         right={<Link className="link" href="/consistency">Open price consistency →</Link>}
         lead={
           <Lead value={covNames ? `${Math.round((covHigh / covNames) * 100)}%` : "–"}>
@@ -222,7 +211,7 @@ export default async function Overview() {
           </Lead>
         }
       >
-        <div className="grid gap-10 lg:grid-cols-2">
+        <div className="grid gap-8 lg:grid-cols-2">
           <Tile title="Coverage by tier, now">
             <div className="table-wide"><table className="btst-table">
               <thead><tr><th>Tier</th><th>Underlyings</th><th>Any reference</th><th>High-confidence</th></tr></thead>
@@ -237,7 +226,6 @@ export default async function Overview() {
                 ))}
               </tbody>
             </table></div>
-            <CoinGeckoAttribution what="Tiers by tokenized 24h volume" />
           </Tile>
           <div className="space-y-6 lg:pt-4">
             <StatRow>
@@ -245,9 +233,7 @@ export default async function Overview() {
               <Stat label="Reference prints" value={(dc?.refs ?? 0).toLocaleString()} sub="perp DEXs, CEX perps, issuer prices" />
             </StatRow>
             <p className="prose-body text-sm text-muted-foreground">
-              Fair value is a liquidity-weighted median of independent perp prices (Hyperliquid HIP-3, Lighter, Aster, Pacifica, Ostium, and CEX perps
-              from CoinGecko&apos;s derivatives data), after collision and outlier filters. Jupiter&apos;s own stock price is one shared, lagging feed:
-              shown for comparison, it never votes.
+              Fair value is a liquidity-weighted median of independent perp prices. Jupiter&apos;s own stock price never votes.
             </p>
           </div>
         </div>
@@ -256,6 +242,7 @@ export default async function Overview() {
       <Section
         n="03"
         kicker="Do LPs get rewarded?"
+        toc="LP rewards"
         right={<><Link className="link" href="/lp#scoreboard">Scoreboard by DEX →</Link> <Link className="link ml-4" href="/lp">Open LP P&amp;L →</Link></>}
         lead={
           <Lead value={nVerdict("rewarded")} unit={`/ ${judged.length}`}>
@@ -285,14 +272,13 @@ export default async function Overview() {
               </tbody>
             </table>
           </div>
-          <Sources>Every swap marked against the consensus fair value at the trade and 1 minute, 5 minutes and 1 hour later; fees read onchain. Pool-level, all LPs aggregated.</Sources>
-          <CoinGeckoAttribution what="Pool trades, liquidity and volume" />
         </Tile>
       </Section>
 
       <Section
         n="04"
         kicker="Where does LP make sense?"
+        toc="LP screen"
         right={<Link className="link" href="/screen">Open the screen →</Link>}
         lead={
           <Lead value={clear} unit={`/ ${scr.length.toLocaleString()}`}>
@@ -318,11 +304,10 @@ export default async function Overview() {
               </tbody>
             </table>
           </div>
-          <CoinGeckoAttribution what="Pools, liquidity, volume, CEX perps" />
         </Tile>
       </Section>
 
-      <section className="border-t border-rule pt-5">
+      <section data-toc="Collector health" className="border-t border-rule pt-5">
         <div className="kicker mb-3">Collector health</div>
         <ul className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-3 lg:grid-cols-5">
           {fresh.map((f) => {

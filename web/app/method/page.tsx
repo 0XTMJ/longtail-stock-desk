@@ -69,7 +69,7 @@ async function FeeCheck() {
 
 export default async function Method() {
   return (
-    <div className="space-y-12">
+    <div className="space-y-8">
       <PageHeader title="Method" kicker="Every formula, every source">
         Everything on this site is computed from public data by the open-source collector in this repository. Each number has a source and a
         timestamp; quotes are proven by signed receipts.
@@ -87,7 +87,7 @@ export default async function Method() {
         </table></div>
       </Tile>
 
-      <Tile title="Fair value: a consensus that does not trust any single source">
+      <Tile toc="Fair value" title="Fair value: a consensus that does not trust any single source">
         <ol className="max-w-[80ch] list-decimal space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:font-mono marker:text-faint">
           <li>One price per independent source and minute (table below). Venues without a live two-sided book, or with stale timestamps, are dropped.</li>
           <li>Collision filter: a price more than 3× away from the underlying&apos;s stock price (Jupiter&apos;s stock reference, which never votes) is a
@@ -97,6 +97,10 @@ export default async function Method() {
           <li>Liquidity-weighted median of the survivors, weight = log10(1 + 24h notional volume).</li>
           <li>Confidence: high with ≥ 3 survivors, low with 1–2. Costs in bps are only shown against a high-confidence FV ("unknown, never 0").</li>
           <li>Band = interquartile range of survivors (full range under 4), in bps of FV.</li>
+          <li>CEX perps: every exchange listing the RWA (linked by rwa_id) is folded into one volume-weighted source at CoinGecko&apos;s 5-minute snapshots. Ostium drops out while its market is closed; issuer prices never vote.</li>
+          <li>Tiers by tokenized 24h volume from CoinGecko RWA data: A = top 12 underlyings, B = next 40, C = every other name with a Solana token.</li>
+          <li>Cross-issuer gaps: executable mid = average of the best $1k buy and best $1k sell across all quoted routes in the latest 15 minutes, per share (per troy ounce for gram-gold tokens) using the token-to-share ratio checked against Jupiter&apos;s price. A gap is only an opportunity if the buy cost on the cheap token plus the sell cost on the rich one is smaller than the gap. Gaps are scored only against a high-confidence FV, and a best buy or sell below 0.5× or above 2× FV is never shown as a gap.</li>
+          <li>Weekend scoreboard: error = |source price ÷ Monday open − 1|, where the Monday open is the consensus FV averaged over 09:31–09:46 ET; direction hit = the source moved the same way from Friday&apos;s close as the open did. The naive predictor is Friday&apos;s close.</li>
         </ol>
         <div className="table-wide mt-6"><table className="btst-table">
           <thead><tr><th>Source</th><th className="!text-left">Price used</th><th className="!text-left">Endpoint</th></tr></thead>
@@ -105,7 +109,7 @@ export default async function Method() {
         <p className="mt-3 text-xs text-faint">Pyth Hermes equity feeds return 401 without a key, so the fair value does not depend on Pyth.</p>
       </Tile>
 
-      <Tile title="Units: getting the token amount right">
+      <Tile toc="Units" title="Units: getting the token amount right">
         <ul className="max-w-[80ch] list-disc space-y-2 pl-5 text-[0.9375rem] leading-relaxed text-muted-foreground marker:text-rule-strong">
           <li>Tokenized stocks are Token-2022 mints with a scaled-UI-amount extension. We read it onchain (getMultipleAccounts) every hour: UI amount = raw × multiplier ÷ 10^decimals, using the new multiplier once its effective time has passed. One UI token = one share.</li>
           <li>We never assume a multiplier of 1.0: a mint whose state is unknown gets no cost.</li>
@@ -122,6 +126,10 @@ export default async function Method() {
           <li>All-in price = USDC in or out ÷ UI tokens; cost = price ÷ FV − 1 for buys, 1 − price ÷ FV for sells, in bps.</li>
           <li>Fillable size = largest ladder size within 25 / 50 / 100 bps. Crossover = smallest size where JupiterZ beats Metis.</li>
           <li>Sessions in New York time: regular 9:30–16:00, extended 4:00–9:30 and 16:00–20:00, overnight 20:00–4:00, weekend Fri 20:00 → Sun 20:00 (holidays not modelled).</li>
+          <li>Overview by issuer: the latest quote per token and route (13-hour window); costs are medians over tokens with a high-confidence FV and a route within 1,000 bps; &ldquo;thin only&rdquo; = tokens whose best $25k buy costs more than that (a pool too small for the order).</li>
+          <li>Titan against Jupiter: tier A. Each Titan Gateway request (best of its providers) is paired with the nearest Jupiter Ultra and Metis quote for the same token, side and size within 3 minutes. Titan&apos;s RFQ providers (Ondo, Sunrise) are not enabled on our key yet, so this is AMM routing against AMM + RFQ.</li>
+          <li>RFQ against the AMM (fill page): from the latest Jupiter Metis and Ultra quotes, all-in (Ultra includes its 10 bps fee).</li>
+          <li>Off Solana (fill page): CoinGecko ticker snapshots are a few minutes old, so &ldquo;last vs FV&rdquo; includes some staleness. Estimate = last price vs FV + half the quoted spread + 100 bps × size ÷ ±2% depth (linear book). Withdrawing to Solana adds the venue&apos;s fee and time.</li>
         </ul>
       </Tile>
 
@@ -137,7 +145,8 @@ export default async function Method() {
           <li>By day: the same LP P&L per UTC day; &ldquo;days ahead&rdquo; counts days with 10+ marked trades whose net 1-hour markout was above zero.</li>
           <li>Fee APR (screen) = 24h volume × 365 × LP fee ÷ liquidity: the headline a pool page shows, before adverse selection. Net APR is after markouts.</li>
           <li>Volume check (screen): CoinGecko&apos;s 24h pool volume vs the trades we collected over the same 24 hours (ending at the last pool snapshot before our latest trade poll). Flagged when they differ by more than 2×. We store every trade the feed returns (adaptive polling of the latest 300), so a gap has one of two causes, both seen on 13 Dec. Bursts: for RBLX/USDC on Meteora, Meteora&apos;s own data ($120k) agrees with CoinGecko&apos;s reported $119k, but $112k of it printed in a four-hour burst on 12 Dec while we were polling the quiet pool every 6 hours, so the latest 300 trades we hold add up to $15k; trade polling now steps up as soon as a newer pool snapshot shows 200 or more extra trades since the last poll. Steady pools: on TSLAx/USDC on Raydium CLMM the feed&apos;s latest 300 trades span 11.5 hours and add up to the same as CoinGecko&apos;s own candles, while Raydium reports about twice that for the day, so the feed itself is missing trades there, which polling cannot fix. Markouts for flagged pools cover only part of their flow. Flags only; categories are unchanged.</li>
-          <li>LVR = σ²/8 per year of pool value (constant product), σ from minute FV returns; capacity at a 10% fee-APR hurdle; hedge venue = deepest perp with ≥ $1M daily volume.</li>
+          <li>LVR = σ²/8 per year of pool value (constant product, Milionis et al. 2022), σ from minute FV returns; concentrated pools lose more for the same σ, so this is a floor. Capacity = liquidity that could be added before fee APR falls to 10%. Hedge venue = deepest perp or CEX perp with ≥ $1M daily volume.</li>
+          <li>Directional exposure is hedgeable risk, not return, and is excluded. Pool-level results aggregate all LPs: an individual CLMM position depends on its range, and earns more fees and loses more to divergence than the full-range equivalent.</li>
         </ul>
       </Tile>
 

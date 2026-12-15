@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function Receipts() {
   const rows = await receipts();
   return (
-    <div className="space-y-12">
+    <div className="space-y-8">
       <PageHeader title="Receipts" kicker="Do the quotes hold?">
         Real swaps signed by a user&apos;s own wallet from the fill desk. Each one keeps the quote it was signed against, the executed amounts parsed
         from Jupiter&apos;s execution result, and the fair value at the time: quoted cost, realised cost and slippage, all in bps.
@@ -41,7 +41,7 @@ export default async function Receipts() {
             </table>
           </div>
         ) : <Empty>No executions yet. Connect a wallet on the <Link className="link" href="/fill">fill desk</Link> and sign a small swap.</Empty>}
-        <Sources>Costs against the consensus FV (positive = worse than FV); slippage = filled vs quoted price. The wallet signs; this app never holds keys.</Sources>
+        <Sources>Positive = worse than fair value; slippage = filled vs quoted price.</Sources>
       </Tile>
     </div>
   );

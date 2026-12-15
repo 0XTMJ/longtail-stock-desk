@@ -3,6 +3,7 @@ import Link from "next/link";
 import "@/theme/globals.css";
 import { fontVars } from "@/theme/fonts";
 import { SiteHeader } from "@/components/site-header";
+import PageToc from "@/components/page-toc";
 import { WalletProvider } from "@/wallet/provider";
 
 export const metadata: Metadata = {
@@ -19,7 +20,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen">
         <WalletProvider>
           <SiteHeader />
-          <main className="mx-auto max-w-page px-4 pb-16 pt-10 md:px-8 md:pt-12">{children}</main>
+          <PageToc />
+          <main className="mx-auto max-w-page px-4 pb-12 pt-6 md:px-8 md:pt-8">{children}</main>
           <footer className="border-t border-rule">
             <div className="mx-auto grid max-w-page gap-4 px-4 py-8 text-xs leading-relaxed text-faint md:grid-cols-[2fr_1fr] md:px-8">
               <p className="max-w-[80ch]">

@@ -300,3 +300,67 @@
 .menu-panel { animation: menu-in 120ms ease-out; }
 .menu-scrim { animation: scrim-in 120ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .menu-panel, .menu-scrim { animation: none; } }
+
+/* Page table of contents (src/components/page-toc.tsx), the same rail as the Atlas. */
+.toc-rail {
+  opacity: 0.9;
+  transition: opacity 300ms ease;
+}
+.toc-rail.is-awake,
+.toc-rail:hover,
+.toc-rail:focus-within {
+  opacity: 1;
+  transition-duration: 150ms;
+}
+.toc-panel {
+  max-height: 80vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: transparent;
+  transition: background-color 200ms ease;
+}
+.toc-panel::-webkit-scrollbar {
+  display: none;
+}
+.toc-rail .toc-title,
+.toc-rail .toc-label {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width 220ms ease, opacity 160ms ease;
+}
+.toc-rail.is-open .toc-panel {
+  background: linear-gradient(to right, var(--paper) 0%, var(--paper) 82%, rgba(250, 248, 244, 0));
+}
+.toc-rail.is-open .toc-title,
+.toc-rail.is-open .toc-label {
+  max-width: 11rem;
+  opacity: 1;
+}
+/* Wide screens have room in the margin: the labels stay open. */
+@media (min-width: 1440px) {
+  .toc-rail .toc-title,
+  .toc-rail .toc-label {
+    max-width: 7.25rem;
+    opacity: 1;
+    text-overflow: ellipsis;
+  }
+  .toc-rail.is-open .toc-panel {
+    background: transparent;
+  }
+}
+@media (min-width: 1600px) {
+  .toc-rail .toc-title,
+  .toc-rail .toc-label {
+    max-width: 10rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toc-rail,
+  .toc-panel,
+  .toc-rail .toc-title,
+  .toc-rail .toc-label {
+    transition: none;
+  }
+}
